@@ -75,18 +75,21 @@ function PlanFields({ plan, fe }: { plan?: Plan; fe: Record<string, string> }) {
           })}
         </div>
 
-        <Field label={isPerClass ? 'Valor por aula (R$)' : 'Valor mensal (R$)'} htmlFor={`amount-${k}`} error={fe.amount}>
+        <Field
+          label={isPerClass ? 'Valor por aula (R$)' : 'Valor mensal (R$)'}
+          htmlFor={`amount-${k}`}
+          error={fe.amount}
+          info={isPerClass ? 'Cobrança do mês: valor por aula × aulas com presença lançada.' : undefined}
+        >
           <Input id={`amount-${k}`} name="amount" type="number" min="0" step="0.01" inputMode="decimal" defaultValue={plan?.amount ?? ''} required placeholder="0,00" />
         </Field>
 
-        {isPerClass ? (
-          <p className="sn-subpanel m-0 py-3 text-sm text-(--sn-ink-soft)">Cobrança do mês: valor por aula × aulas com presença lançada.</p>
-        ) : (
+        {!isPerClass && (
           <Field
             label="Valor com desconto de pontualidade (R$)"
             htmlFor={`early-${k}`}
             error={fe.earlyPayAmount}
-            hint="Vale até o vencimento. Vazio, sem desconto."
+            info="Vale até o vencimento. Vazio, sem desconto."
           >
             <Input id={`early-${k}`} name="earlyPayAmount" type="number" min="0" step="0.01" inputMode="decimal" defaultValue={plan?.early_pay_amount ?? ''} placeholder="Sem desconto" />
           </Field>

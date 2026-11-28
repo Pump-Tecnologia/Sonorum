@@ -10,12 +10,11 @@ import { sendLessonReport } from '@/lib/actions/notifications'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
 import { createClient } from '@/lib/supabase/server'
+import { dateInBR } from '@/lib/timezone'
 
 export const metadata = { title: 'Relatórios' }
 
 const decimal = (n: number) => n.toFixed(1).replace('.', ',')
-const pad = (n: number) => String(n).padStart(2, '0')
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
 type ReportEmbed = { technique_score: number; theory_score: number; repertoire_score: number; practice_score: number }
 
@@ -31,11 +30,12 @@ export default async function ReportsPage({
   const schoolId = user.schoolId
   const { features } = await getPlanContext()
 
-  const today = new Date()
+  // Período padrão: do dia 1 do mês até hoje, no horário de Brasília.
+  const today = dateInBR()
   const sp = await searchParams
   const isoDate = /^\d{4}-\d{2}-\d{2}$/
-  const from = sp.from && isoDate.test(sp.from) ? sp.from : `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`
-  const to = sp.to && isoDate.test(sp.to) ? sp.to : ymd(today)
+  const from = sp.from && isoDate.test(sp.from) ? sp.from : `${today.slice(0, 7)}-01`
+  const to = sp.to && isoDate.test(sp.to) ? sp.to : today
   const fromTs = `${from}T00:00:00-03:00`
   const toTs = `${to}T23:59:59.999-03:00`
 

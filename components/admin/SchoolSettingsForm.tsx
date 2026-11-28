@@ -59,7 +59,8 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
 
           <Field
             label={canBrand ? 'Nome da marca' : 'Nome exibido'}
-            hint={canBrand ? 'Até 10 caracteres. Aparece ao lado da logo.' : 'Em branco, usa o nome do cadastro.'}
+            hint={canBrand ? 'Até 10 caracteres' : undefined}
+            info={canBrand ? 'Aparece ao lado da logo.' : 'Em branco, usa o nome do cadastro.'}
             htmlFor="customName"
             error={fe.customName}
           >
@@ -79,7 +80,7 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
                 label="Cor da marca"
                 htmlFor="brandPrimary"
                 error={fe.brandPrimary}
-                hint="Usada como acento: botões, links e o item ativo do menu. A interface continua com o tema padrão para garantir legibilidade."
+                info="Usada como acento: botões, links e o item ativo do menu. A interface continua com o tema padrão para garantir legibilidade."
               >
                 <div className="flex gap-2">
                   <input
@@ -156,7 +157,7 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
             </div>
             <Field
               label="Cidade do recebedor"
-              hint="Aparece no comprovante do PIX."
+              info="Aparece no comprovante do PIX."
               htmlFor="pixCity"
               error={fe.pixCity}
             >

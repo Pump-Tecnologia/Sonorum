@@ -1,22 +1,35 @@
 import styles from '@/components/auth/auth.module.css'
+import { linkFieldControl } from '@/components/ds/Field'
+import { InfoButton } from '@/components/ds/InfoButton'
 
 interface AuthFieldProps {
   label: string
   htmlFor: string
   error?: string
+  /** Só limite de formato (ex.: "Mínimo de 8 caracteres"). */
   hint?: string
+  /** Explicação: num botão "i" ao lado do rótulo. */
+  info?: React.ReactNode
   children: React.ReactNode
 }
 
-export function AuthField({ label, htmlFor, error, hint, children }: AuthFieldProps) {
+export function AuthField({ label, htmlFor, error, hint, info, children }: AuthFieldProps) {
+  const messageId = error || hint ? `${htmlFor}-message` : undefined
+  const labelEl = <label htmlFor={htmlFor} className={styles.label}>{label}</label>
   return (
     <div className={styles.field}>
-      <label htmlFor={htmlFor} className={styles.label}>
-        {label}
-      </label>
-      {children}
-      {hint && !error && <p className={styles.hint}>{hint}</p>}
-      {error && <p className={styles.error}>{error}</p>}
+      {info ? (
+        <div className={styles.labelRow}>
+          {labelEl}
+          <InfoButton label={`Sobre ${label.toLowerCase()}`}>{info}</InfoButton>
+        </div>
+      ) : labelEl}
+      {linkFieldControl(children, htmlFor, error, messageId)}
+      {error ? (
+        <p id={messageId} className={styles.error} role="alert">{error}</p>
+      ) : (
+        hint && <p id={messageId} className={styles.hint}>{hint}</p>
+      )}
     </div>
   )
 }

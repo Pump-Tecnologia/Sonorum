@@ -9,6 +9,7 @@ import { getStudentProgress } from '@/lib/data/progress'
 import { appBaseUrl } from '@/lib/payments'
 import { deliverLessonReport } from '@/lib/reports/lesson-report'
 import { createAdminClient } from '@/lib/supabase/server'
+import { brYearMonth } from '@/lib/timezone'
 
 export type NotifyActionState = {
   ok: boolean
@@ -48,10 +49,9 @@ export async function sendStudentReport(
   }
 
   // Mês-calendário corrente, em BRT (-03:00), pra os números baterem com o rótulo.
-  const now = new Date()
-  const y = now.getFullYear()
-  const mm = String(now.getMonth() + 1).padStart(2, '0')
-  const lastDay = new Date(y, now.getMonth() + 1, 0).getDate()
+  const { year: y, month } = brYearMonth()
+  const mm = String(month).padStart(2, '0')
+  const lastDay = new Date(Date.UTC(y, month, 0)).getUTCDate()
   const range = {
     from: `${y}-${mm}-01T00:00:00-03:00`,
     to: `${y}-${mm}-${String(lastDay).padStart(2, '0')}T23:59:59.999-03:00`,
@@ -61,7 +61,7 @@ export async function sendStudentReport(
     return { ok: false, error: 'Sem aulas registradas neste mês para gerar o relatório.' }
   }
 
-  const monthLabel = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  const monthLabel = new Date(Date.UTC(y, month - 1, 15, 12)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   const result = await notify('progress.monthly_report', studentId, {
     monthLabel,
     lessonsDone: progress.lessonsCount,

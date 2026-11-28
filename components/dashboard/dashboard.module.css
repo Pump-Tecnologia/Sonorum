@@ -181,7 +181,7 @@ a.row:hover .chevron { transform: translateX(2px); color: var(--sn-ink); }
   .tableStack td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; box-shadow: none; }
   .tableStack td:first-child { display: block; padding: 0 0 8px; }
   .tableStack td[data-label]::before { content: attr(data-label); font-size: 13px; color: var(--sn-text-muted); }
-  .tableStack td:last-child { padding-top: 10px; }
+  .tableStack td:last-child:not([data-label]) { padding-top: 10px; }
   .tableStack .rowName { display: block; }
   .tableStack .rowEnd { flex-wrap: wrap; }
 }

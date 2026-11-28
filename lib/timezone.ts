@@ -59,6 +59,24 @@ export function diffInBRDays(fromYmd: string, toYmd: string): number {
   return Math.round((t2 - t1) / (24 * 60 * 60 * 1000))
 }
 
+/** 00:00 em Brasília de uma data YYYY-MM-DD, como ISO (UTC). */
+export function brDateStartISO(ymd: string): string {
+  return new Date(`${ymd}T00:00:00${BR_OFFSET}`).toISOString()
+}
+
+/** Segunda-feira (YYYY-MM-DD) da semana de uma data YYYY-MM-DD. */
+export function brWeekStart(ymd: string): string {
+  const [year, month, day] = ymd.split('-').map(Number)
+  const mondayIndex = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7
+  return addDaysToBRDate(ymd, -mondayIndex)
+}
+
+/** Ano e mês (1 a 12) de hoje em Brasília. O servidor roda em UTC: das 21h à meia-noite já é o dia seguinte lá. */
+export function brYearMonth(date: Date = new Date()): { year: number; month: number } {
+  const [year, month] = dateInBR(date).split('-').map(Number)
+  return { year, month }
+}
+
 export function brDayBounds(date: Date = new Date()): { startISO: string; endISO: string } {
   const today = dateInBR(date)
   const [year, month, day] = today.split('-').map(Number)

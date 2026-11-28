@@ -103,7 +103,7 @@ export function StudentEnrollment({
               label={isPerClass ? 'Preço por aula' : 'Valor mensal'}
               htmlFor="customAmount"
               error={fe.customAmount}
-              hint={isPerClass ? 'Vezes as aulas dadas no mês. Vazio usa o do plano.' : 'Vazio usa o valor do plano.'}
+              info={isPerClass ? 'Vezes as aulas dadas no mês. Vazio usa o do plano.' : 'Vazio usa o valor do plano.'}
             >
               <Input id="customAmount" name="customAmount" type="number" min="0" step="0.01" inputMode="decimal" placeholder={selectedPlan ? String(selectedPlan.amount) : ''} defaultValue={enrollment?.custom_amount ?? ''} invalid={!!fe.customAmount} />
             </Field>

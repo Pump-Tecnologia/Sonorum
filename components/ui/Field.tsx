@@ -1,24 +1,9 @@
 import { cn } from '@/lib/cn'
 
-interface FieldProps {
-  label: string
-  htmlFor: string
-  error?: string
-  children: React.ReactNode
-  hint?: string
-}
-
-// Campos no visual novo (.sn-field e .sn-control em app/globals.css). Telas novas usam components/ds/Field.
-export function Field({ label, htmlFor, error, hint, children }: FieldProps) {
-  return (
-    <div className="sn-field">
-      <label htmlFor={htmlFor} className="sn-label">{label}</label>
-      {children}
-      {hint && !error && <p className="sn-hint">{hint}</p>}
-      {error && <p className="sn-error" role="alert">{error}</p>}
-    </div>
-  )
-}
+// Um Field só para o app todo (rótulo, "i", erro ligado ao campo): o do ds.
+// Os controles daqui usam as classes globais .sn-control, que aceitam
+// utilitários do Tailwind por cima (ex.: font-mono).
+export { Field } from '@/components/ds/Field'
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
 

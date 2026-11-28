@@ -21,7 +21,7 @@ export function StudentGoals({ studentId, goals }: { studentId: string; goals: G
       </div>
 
       {goals.length === 0 ? (
-        <p className={styles.empty}>Nenhuma meta ainda. Combine uma com o aluno e anote aqui.</p>
+        <p className={styles.empty}>Nenhuma meta ainda.</p>
       ) : (
         <ul className={styles.goals}>
           {goals.map((g) => (

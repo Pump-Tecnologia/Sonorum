@@ -6,7 +6,7 @@ import styles from '@/components/dashboard/dashboard.module.css'
 import { requireCurrentUser } from '@/lib/auth/session'
 import { instrumentTone } from '@/lib/constants/instrument-tone'
 import { dayRange } from '@/lib/format'
-import { greetingInBR, hourInBR, longDateInBR } from '@/lib/timezone'
+import { addDaysToBRDate, brDateStartISO, brMonthBounds, brWeekStart, brYearMonth, dateInBR, greetingInBR, hourInBR, longDateInBR } from '@/lib/timezone'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/cn'
 
@@ -25,11 +25,12 @@ export default async function TeacherDashboard() {
   const today = dayRange()
   const now = new Date()
 
-  // Semana corrente (segunda 00:00 → +7d)
-  const dow = (now.getDay() + 6) % 7
-  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow)
-  const weekEnd = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000)
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+  // Semana corrente (segunda 00:00 → +7d) e mês, no horário de Brasília.
+  const weekStartYmd = brWeekStart(dateInBR(now))
+  const weekStart = brDateStartISO(weekStartYmd)
+  const weekEnd = brDateStartISO(addDaysToBRDate(weekStartYmd, 7))
+  const { year, month: monthNumber } = brYearMonth(now)
+  const monthStart = brMonthBounds(year, monthNumber)?.startISO ?? weekStart
 
   type TodayRow = { id: string; title: string; start_datetime: string; end_datetime: string; status: string; goals: string | null; notes: string | null; users: { name: string; instrument: unknown } | null; room: { name: string } | null }
   type WeekRow = { status: string; lesson_reports: { id: string }[] | { id: string } | null }
@@ -47,8 +48,8 @@ export default async function TeacherDashboard() {
       .from('lessons')
       .select('status, lesson_reports(id)')
       .eq('teacher_id', user.id)
-      .gte('start_datetime', weekStart.toISOString())
-      .lt('start_datetime', weekEnd.toISOString()),
+      .gte('start_datetime', weekStart)
+      .lt('start_datetime', weekEnd),
     supabase
       .from('lessons')
       .select('status, student_id')

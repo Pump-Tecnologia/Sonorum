@@ -54,7 +54,7 @@ export function CreateStudentForm({ teachers }: { teachers: { id: string; name: 
             <Input id="parentContact" name="parentContact" autoComplete="off" />
           </Field>
           <InstrumentFields categoryError={fe.instrumentCategory} instrumentError={fe.instrument} />
-          <Field label="Professor fixo (opcional)" htmlFor="defaultTeacherId" error={fe.defaultTeacherId} hint="Sugerido ao agendar aulas">
+          <Field label="Professor fixo (opcional)" htmlFor="defaultTeacherId" error={fe.defaultTeacherId} info="Sugerido ao agendar aulas.">
             <Select id="defaultTeacherId" name="defaultTeacherId" defaultValue="">
               <option value="">Nenhum</option>
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -70,7 +70,7 @@ export function CreateStudentForm({ teachers }: { teachers: { id: string; name: 
               <option value="inactive">Inativo</option>
             </Select>
           </Field>
-          <Field label="Notificar quem" htmlFor="notifyTo" error={fe.notifyTo} hint="Aulas, cobranças e relatórios">
+          <Field label="Notificar quem" htmlFor="notifyTo" error={fe.notifyTo} info="Avisos de aulas, cobranças e relatórios.">
             <Select id="notifyTo" name="notifyTo" defaultValue="both">
               <option value="student">Aluno</option>
               <option value="parent">Responsável</option>
@@ -93,7 +93,8 @@ export function CreateStudentForm({ teachers }: { teachers: { id: string; name: 
           label="Objetivos"
           htmlFor="objectives"
           error={fe.objectives}
-          hint="Uma por linha. Cada linha vira uma meta do aluno."
+          hint="Uma por linha"
+          info="Cada linha vira uma meta do aluno."
         >
           <Textarea id="objectives" name="objectives" rows={4} />
         </Field>
