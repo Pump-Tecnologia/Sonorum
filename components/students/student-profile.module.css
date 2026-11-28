@@ -49,13 +49,13 @@
 .factsEmpty { color: var(--sn-text-subtle); }
 
 /* ── Matrícula ───────────────────────────────────────────────────────────── */
-.plan { margin-bottom: 18px; padding: 18px; border-radius: var(--sn-radius-lg); background: var(--sn-ink); color: #f4f9f4; }
-.planName { margin: 0; font-size: 15px; font-weight: 500; color: #c9ddd1; }
+.plan { margin-bottom: 18px; padding: 18px; border-radius: var(--sn-radius-lg); background: var(--sn-ink); color: var(--sn-on-ink); }
+.planName { margin: 0; font-size: 15px; font-weight: 500; color: var(--sn-on-ink-muted); }
 .planAmount { margin: 4px 0 0; font-size: 34px; font-weight: 300; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.planAmount small { font-size: 15px; font-weight: 400; color: #c9ddd1; letter-spacing: 0; }
-.planDue { margin: 8px 0 0; font-size: 13px; color: #c9ddd1; }
+.planAmount small { font-size: 15px; font-weight: 400; color: var(--sn-on-ink-muted); letter-spacing: 0; }
+.planDue { margin: 8px 0 0; font-size: 13px; color: var(--sn-on-ink-muted); }
 .planFoot { display: flex; justify-content: flex-end; margin-top: 12px; }
-.planCancel { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--sn-radius-pill); background: #ffffff1a; color: #f4f9f4; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.planCancel { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--sn-radius-pill); background: #ffffff1a; color: var(--sn-on-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .planCancel:hover { background: #ffffff2e; }
 .planCancel:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sn-mint); }
 .form { display: flex; flex-direction: column; gap: 14px; }
@@ -124,7 +124,7 @@
 .noteDate::first-letter { text-transform: uppercase; }
 .noteText { margin: 0; font-size: 15px; line-height: 1.5; color: var(--sn-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .noteActions { position: absolute; top: 8px; right: 8px; }
-.noteActions:has(:global(.sn-btn)) { padding: 4px; border-radius: var(--sn-radius-pill); background: #fff; box-shadow: var(--sn-shadow-pop); }
+.noteActions:has(button + button) { padding: 4px; border-radius: var(--sn-radius-pill); background: #fff; box-shadow: var(--sn-shadow-pop); }
 
 @media (max-width: 1024px) {
   .grid { grid-template-columns: minmax(0, 1fr); }

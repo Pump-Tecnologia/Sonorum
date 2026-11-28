@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import { Field as DsField, Select as DsSelect } from '@/components/ds/Field'
+import { buttonClass } from '@/components/ds/buttonClass'
 import { IconClose } from '@/components/ds/icons'
 import { Field, Select } from '@/components/ui/Field'
 import { INST_CATEGORIES, INSTRUMENTS_BY_CATEGORY, instrumentsForCategory } from '@/lib/constants/resources'
@@ -138,7 +139,7 @@ export function MultiInstrumentField({
             type="button"
             onClick={add}
             disabled={!instrument}
-            className="sn-btn sn-btn-secondary shrink-0"
+            className={buttonClass('soft', 'md', 'shrink-0')}
           >
             Adicionar
           </button>

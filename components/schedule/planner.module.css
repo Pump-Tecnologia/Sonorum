@@ -141,7 +141,7 @@
 .actionResult { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--sn-text-muted); }
 
 /* aula em andamento: cartão escuro, o resto da tela fica em segundo plano */
-.actionLive { padding: 24px; border-radius: var(--sn-radius-xl); background: var(--sn-ink); color: #f4f9f4; box-shadow: var(--sn-shadow-pop); }
+.actionLive { padding: 24px; border-radius: var(--sn-radius-xl); background: var(--sn-ink); color: var(--sn-on-ink); box-shadow: var(--sn-shadow-pop); }
 .livePill { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 500; color: var(--sn-mint); }
 .pulse { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--sn-mint); }
 @media (prefers-reduced-motion: no-preference) {
@@ -153,7 +153,7 @@
 .liveButton:disabled { opacity: .6; cursor: wait; }
 .livePresent { background: var(--sn-mint); color: var(--sn-ink-strong); }
 .livePresent:hover:not(:disabled) { background: var(--sn-mint-hover); transform: translateY(-1px); }
-.liveLate { background: #ffffff1f; color: #f4f9f4; }
+.liveLate { background: #ffffff1f; color: var(--sn-on-ink); }
 .liveLate:hover:not(:disabled) { background: #ffffff33; }
 .liveMissed { background: transparent; color: var(--sn-danger-soft); box-shadow: inset 0 0 0 1px #f8e9e74d; }
 .liveMissed:hover:not(:disabled) { background: #f8e9e714; }
@@ -167,7 +167,7 @@
 .manual[open] summary svg { transform: rotate(180deg); }
 .manual summary:hover { color: var(--sn-ink); }
 .manual summary:focus-visible { outline: none; box-shadow: var(--sn-focus-ring); }
-.actionLive .manual summary { color: #c9ddd1; }
+.actionLive .manual summary { color: var(--sn-on-ink-muted); }
 .actionLive .manual summary:hover { color: #fff; }
 .manualForm { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .manualForm select { flex: 1; min-width: 0; }

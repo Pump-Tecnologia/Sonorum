@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 
 import { SubmitButton } from '@/components/ds/Button'
+import { buttonClass } from '@/components/ds/buttonClass'
 import { Card } from '@/components/ui/Card'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { InstrumentSelect } from '@/components/ui/InstrumentFields'
@@ -45,10 +46,7 @@ export function TranscriptionReview({ job, audioUrl }: { job: ReviewJob; audioUr
 
         <form action={rejectTranscription} className="pt-4 shadow-[inset_0_1px_0_var(--sn-hairline)]">
           <input type="hidden" name="jobId" value={job.id} />
-          <button
-            type="submit"
-            className="sn-btn sn-btn-sm sn-btn-danger"
-          >
+          <button type="submit" className={buttonClass('danger', 'sm')}>
             Rejeitar transcrição
           </button>
         </form>
@@ -96,7 +94,7 @@ export function TranscriptionReview({ job, audioUrl }: { job: ReviewJob; audioUr
             <button
               type="submit"
               formAction={saveTranscriptionDraft}
-              className="sn-btn sn-btn-sm sn-btn-ghost"
+              className={buttonClass('ghost', 'sm')}
             >
               Salvar rascunho sem aprovar
             </button>

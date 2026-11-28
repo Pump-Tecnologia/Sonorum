@@ -61,7 +61,7 @@ function EnrollInline({ planId, perClass, students, onDone }: { planId: string; 
       <div className="flex items-center justify-between gap-3">
         <InfoButton label="Sobre a matrícula">Se o aluno já tem uma matrícula ativa, ela é substituída por esta.</InfoButton>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={onDone} className="sn-btn sn-btn-sm sn-btn-ghost">Cancelar</button>
+          <Button variant="ghost" size="sm" onClick={onDone}>Cancelar</Button>
           <SubmitButton pendingLabel="Matriculando…">Matricular</SubmitButton>
         </div>
       </div>

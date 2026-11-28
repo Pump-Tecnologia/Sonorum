@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { SubmitButton } from '@/components/ds/Button'
+import { Button, SubmitButton } from '@/components/ds/Button'
 import { Field, Input, Textarea } from '@/components/ui/Field'
 import { cn } from '@/lib/cn'
 import { BILLING_TYPES } from '@/lib/finance'
@@ -69,7 +69,7 @@ function PlanFields({ plan, fe }: { plan?: Plan; fe: Record<string, string> }) {
                 )}
               >
                 <span className="block text-[15px] font-medium">{b.label}</span>
-                <span className={cn('mt-0.5 block text-xs', selected ? 'text-[#c9ddd1]' : 'text-(--sn-text-muted)')}>{b.hint}</span>
+                <span className={cn('mt-0.5 block text-xs', selected ? 'text-(--sn-on-ink-muted)' : 'text-(--sn-text-muted)')}>{b.hint}</span>
               </button>
             )
           })}
@@ -153,7 +153,7 @@ export function EditPlanForm({ plan, onClose }: { plan: Plan; onClose: () => voi
       <PlanFields plan={plan} fe={fe} />
       <div className="flex gap-2">
         <SubmitButton className="w-full" pendingLabel="Salvando…">Salvar</SubmitButton>
-        <button type="button" onClick={onClose} className="sn-btn sn-btn-ghost">Cancelar</button>
+        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
       </div>
     </form>
   )

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import styles from '@/components/app/app.module.css'
 import { IconArrowLeft } from '@/components/ds/icons'
 import { InfoButton } from '@/components/ds/InfoButton'
+import { infoLabel } from '@/components/ds/infoLabel'
 
 interface PageHeaderProps {
   title: string
@@ -24,7 +25,7 @@ export function PageHeader({ title, subtitle, info, back, action }: PageHeaderPr
         )}
         <div className={styles.pageTitleRow}>
           <h1 className={styles.pageTitle}>{title}</h1>
-          {info && <InfoButton label={`Sobre ${title}`}>{info}</InfoButton>}
+          {info && <InfoButton label={infoLabel(title)}>{info}</InfoButton>}
         </div>
         {subtitle && <p className={styles.pageSubtitle}>{subtitle}</p>}
       </div>

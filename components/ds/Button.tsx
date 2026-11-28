@@ -3,22 +3,11 @@
 import Link from 'next/link'
 import { useFormStatus } from 'react-dom'
 
+import { buttonClass, type ButtonSize, type ButtonVariant } from '@/components/ds/buttonClass'
 import styles from '@/components/ds/ds.module.css'
 import { cn } from '@/lib/cn'
 
-export type ButtonVariant = 'primary' | 'soft' | 'ghost' | 'danger'
-export type ButtonSize = 'md' | 'sm'
-
-const VARIANT: Record<ButtonVariant, string> = {
-  primary: styles.primary,
-  soft: styles.soft,
-  ghost: styles.ghost,
-  danger: styles.danger,
-}
-
-function buttonClass(variant: ButtonVariant, size: ButtonSize, className?: string): string {
-  return cn(styles.button, VARIANT[variant], size === 'sm' && styles.small, className)
-}
+export type { ButtonSize, ButtonVariant } from '@/components/ds/buttonClass'
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant

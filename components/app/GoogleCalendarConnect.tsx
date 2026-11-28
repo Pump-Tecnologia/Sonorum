@@ -1,5 +1,6 @@
 import { disconnectGoogleCalendar } from '@/lib/actions/calendar'
 import { SubmitButton } from '@/components/ds/Button'
+import { buttonClass } from '@/components/ds/buttonClass'
 import { InfoButton } from '@/components/ds/InfoButton'
 import { StatusPill } from '@/components/ds/StatusPill'
 import { Card } from '@/components/ui/Card'
@@ -30,7 +31,7 @@ export function GoogleCalendarConnect({ enabled, connected }: { enabled: boolean
             </form>
           </div>
         ) : (
-          <a href="/api/google/connect" className="sn-btn sn-btn-primary">Conectar</a>
+          <a href="/api/google/connect" className={buttonClass('primary')}>Conectar</a>
         )}
       </div>
     </Card>

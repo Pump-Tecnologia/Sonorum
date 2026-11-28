@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef } from 'react'
 
-import { cn } from '@/lib/cn'
+import { buttonClass } from '@/components/ds/buttonClass'
 import type { NotifyActionState } from '@/lib/actions/notifications'
 
 const initial: NotifyActionState = { ok: false }
@@ -40,10 +40,7 @@ export function WhatsAppNotifyButton({ action, hidden, label = 'Lembrar via What
         type="submit"
         disabled={pending}
         title={title ?? label}
-        className={cn(
-          'sn-btn sn-btn-sm sn-btn-secondary',
-          className,
-        )}
+        className={buttonClass('soft', 'sm', className)}
       >
         {/* WhatsApp icon (24x24 simplified) */}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

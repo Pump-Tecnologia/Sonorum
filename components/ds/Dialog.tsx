@@ -5,6 +5,7 @@ import { useEffect, useId, useRef } from 'react'
 import { IconButton } from '@/components/ds/Button'
 import { IconClose } from '@/components/ds/icons'
 import { InfoButton } from '@/components/ds/InfoButton'
+import { infoLabel } from '@/components/ds/infoLabel'
 import styles from '@/components/ds/ds.module.css'
 import { cn } from '@/lib/cn'
 
@@ -60,7 +61,7 @@ export function Dialog({ open, onClose, title, subtitle, info, size = 'md', chil
             <div>
               <div className={styles.dialogTitleRow}>
                 <h2 id={titleId} className={styles.dialogTitle}>{title}</h2>
-                {info && <InfoButton label={typeof title === 'string' ? `Sobre ${title}` : 'Sobre esta janela'}>{info}</InfoButton>}
+                {info && <InfoButton label={typeof title === 'string' ? infoLabel(title) : 'Sobre esta janela'}>{info}</InfoButton>}
               </div>
               {subtitle && <p className={styles.dialogSubtitle}>{subtitle}</p>}
             </div>

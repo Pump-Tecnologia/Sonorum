@@ -134,7 +134,9 @@ export async function createLesson(
   if (roomId) {
     for (const [s, e] of occurrences) {
       if (await roomHasConflict(supabase, roomId, s, e)) {
-        const when = new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+        // Dia no horário de Brasília: no servidor (UTC) uma aula às 22h cairia no dia seguinte.
+        const [, month, day] = dateInBR(new Date(s)).split('-')
+        const when = `${day}/${month}`
         return { ok: false, error: `Essa sala já tem uma aula nesse horário (conflito em ${when}).` }
       }
     }

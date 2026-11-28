@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 
+import { buttonClass } from '@/components/ds/buttonClass'
+
 interface CopyButtonProps {
   value: string
   label?: string
@@ -26,10 +28,7 @@ export function CopyButton({ value, label = 'Copiar', className }: CopyButtonPro
     <button
       type="button"
       onClick={copy}
-      className={
-        className ??
-        'sn-btn sn-btn-primary'
-      }
+      className={className ?? buttonClass('primary')}
       aria-live="polite"
     >
       {copied ? 'Copiado' : label}

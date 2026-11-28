@@ -1,4 +1,5 @@
 import { PlainSubmit } from '@/components/ds/PlainSubmit'
+import { buttonClass } from '@/components/ds/buttonClass'
 import { impersonate } from '@/lib/actions/impersonate'
 
 // A troca de sessão leva alguns segundos: o botão mostra "Entrando…" enquanto isso.
@@ -15,7 +16,7 @@ export function ImpersonateButton({
   return (
     <form action={impersonate} className={className ? undefined : 'inline-flex'}>
       <input type="hidden" name="targetUserId" value={targetUserId} />
-      <PlainSubmit className={className ?? 'sn-btn sn-btn-sm sn-btn-secondary'} pendingLabel="Entrando…">
+      <PlainSubmit className={className ?? buttonClass('soft', 'sm')} pendingLabel="Entrando…">
         {label}
       </PlainSubmit>
     </form>

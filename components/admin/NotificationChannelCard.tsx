@@ -1,5 +1,4 @@
-import Link from 'next/link'
-
+import { LinkButton } from '@/components/ds/Button'
 import { InfoButton } from '@/components/ds/InfoButton'
 import { StatusPill } from '@/components/ds/StatusPill'
 import { Card } from '@/components/ui/Card'
@@ -21,28 +20,25 @@ export function NotificationChannelCard({ whatsappOfficial, whatsappActive }: Pr
         <InfoButton label="Sobre as notificações" align="end">
           Como aulas, cobranças e relatórios chegam aos alunos.{' '}
           {whatsappOfficial
-            ? 'O e-mail continua disponível como canal opcional, ligado na conta de cada aluno.'
-            : 'O e-mail é ligado aluno por aluno, na edição do aluno, em “Receber notificações por e-mail”.'}
+            ? 'O envio é automático, pelo número do Sonorum no WhatsApp oficial. O e-mail continua disponível como canal opcional, ligado na conta de cada aluno.'
+            : 'O e-mail vai só para os alunos que ligarem o recebimento, na edição do aluno, em “Receber notificações por e-mail”.'}
         </InfoButton>
       </div>
 
       {whatsappOfficial ? (
         <div className="sn-subpanel flex items-center justify-between gap-2">
-          <div>
-            <p className="m-0 text-[15px] font-medium text-(--sn-ink)">WhatsApp oficial</p>
-            <p className="mt-0.5 mb-0 text-sm text-(--sn-text-muted)">Envio automático pelo número do Sonorum</p>
-          </div>
+          <p className="m-0 text-[15px] font-medium text-(--sn-ink)">WhatsApp oficial</p>
           <StatusPill tone={whatsappActive ? 'success' : 'warning'}>{whatsappActive ? 'Ativo' : 'Em ativação'}</StatusPill>
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="sn-subpanel">
+          <div className="sn-subpanel flex items-center justify-between gap-2">
             <p className="m-0 text-[15px] font-medium text-(--sn-ink)">E-mail</p>
-            <p className="mt-0.5 mb-0 text-sm text-(--sn-text-muted)">Para os alunos que ligarem o recebimento</p>
+            <StatusPill tone="neutral">Por aluno</StatusPill>
           </div>
           <p className="m-0 flex flex-wrap items-center justify-between gap-2 text-sm text-(--sn-text-muted)">
             WhatsApp oficial automático no Premium
-            <Link href="/upgrade" className="sn-btn sn-btn-sm sn-btn-secondary">Ver planos</Link>
+            <LinkButton href="/upgrade" variant="soft" size="sm">Ver planos</LinkButton>
           </p>
         </div>
       )}
