@@ -161,6 +161,9 @@
 @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
 .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .label { font-size: var(--sn-field-label); font-weight: 500; color: var(--sn-ink); }
+/* Rótulo com "i": o botão não aumenta a altura da linha (campos lado a lado seguem alinhados). */
+.labelRow { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.labelRow > span { margin: -7px 0; }
 .hint { margin: 0; font-size: var(--sn-field-hint); color: var(--sn-text-muted); }
 .error { margin: 0; font-size: var(--sn-field-hint); color: var(--sn-danger); }
 .control {

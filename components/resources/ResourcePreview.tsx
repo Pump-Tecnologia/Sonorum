@@ -45,7 +45,7 @@ export function ResourcePreview({ file, link, body }: { file: { url: string; kin
       ) : body.trim() ? (
         <p className={`${styles.readingBody} ${styles.mono}`}>{body}</p>
       ) : (
-        <p className={styles.previewEmpty}>Envie um PDF ou uma imagem, cole um link do YouTube ou escreva o texto, para ver a prévia aqui.</p>
+        <p className={styles.previewEmpty}>A prévia aparece aqui.</p>
       )}
     </aside>
   )

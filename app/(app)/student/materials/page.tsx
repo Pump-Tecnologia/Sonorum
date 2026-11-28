@@ -49,7 +49,7 @@ export default async function StudentMaterialsPage() {
       </header>
 
       {materials.length === 0 ? (
-        <p className={styles.empty}>Os materiais das suas aulas aparecem aqui assim que o professor usar o primeiro.</p>
+        <p className={styles.empty}>Nenhum material ainda.</p>
       ) : (
         topicOrder(groups.keys()).map((category) => {
           const items = groups.get(category) ?? []

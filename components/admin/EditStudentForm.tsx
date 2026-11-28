@@ -79,7 +79,7 @@ export function EditStudentForm({ student }: { student: StudentData }) {
               <option value="inactive">Inativo</option>
             </Select>
           </Field>
-          <Field label="Notificar quem" htmlFor="notifyTo" error={fe.notifyTo} hint="Aulas, cobranças e relatórios">
+          <Field label="Notificar quem" htmlFor="notifyTo" error={fe.notifyTo} info="Avisos de aulas, cobranças e relatórios.">
             <Select id="notifyTo" name="notifyTo" defaultValue={student.notify_to ?? 'both'}>
               <option value="student">Aluno</option>
               <option value="parent">Responsável</option>

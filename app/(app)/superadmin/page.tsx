@@ -7,7 +7,7 @@ import { StatusPill } from '@/components/ds/StatusPill'
 import { FinanceToggle, MoneyValue } from '@/components/ui/FinanceVisibility'
 import { Sparkline } from '@/components/ui/Sparkline'
 import { monthRange } from '@/lib/format'
-import { dateInBR } from '@/lib/timezone'
+import { brYearMonth, dateInBR } from '@/lib/timezone'
 import { createAdminClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Visão geral da rede' }
@@ -41,7 +41,7 @@ export default async function SuperAdminDashboard() {
     admin.from('schools').select('id, name, custom_name, plan_type, monthly_price, expiration_date, created_at, users!inner(id, name, role)').eq('users.role', 'admin').order('created_at', { ascending: false }),
     admin.from('users').select('id, name, school_id, created_at').eq('role', 'student'),
     admin.from('charges').select('school_id, amount, due_date'),
-    admin.from('lessons').select('id', { count: 'exact', head: true }).gte('start_datetime', month.start + 'T00:00:00').lte('start_datetime', month.end + 'T23:59:59'),
+    admin.from('lessons').select('id', { count: 'exact', head: true }).gte('start_datetime', `${month.start}T00:00:00-03:00`).lte('start_datetime', `${month.end}T23:59:59.999-03:00`),
   ])
 
   const schools = (schoolsRes.data ?? []) as unknown as SchoolRow[]
@@ -50,9 +50,9 @@ export default async function SuperAdminDashboard() {
 
   // KPIs da rede
   const totalSchools = schools.length
-  const newSchools = schools.filter((s) => s.created_at.slice(0, 10) >= month.start).length
+  const newSchools = schools.filter((s) => dateInBR(new Date(s.created_at)) >= month.start).length
   const totalStudents = students.length
-  const newStudents = students.filter((s) => s.created_at.slice(0, 10) >= month.start).length
+  const newStudents = students.filter((s) => dateInBR(new Date(s.created_at)) >= month.start).length
   const revenueMonth = charges.filter((c) => c.due_date >= month.start && c.due_date <= month.end).reduce((s, c) => s + Number(c.amount), 0)
 
   // Alunos e faturamento por escola
@@ -62,12 +62,14 @@ export default async function SuperAdminDashboard() {
   for (const c of charges) if (c.school_id && c.due_date >= month.start && c.due_date <= month.end) revenueBySchool.set(c.school_id, (revenueBySchool.get(c.school_id) ?? 0) + Number(c.amount))
 
   // Série de receita consolidada — últimos 6 meses
+  // (meses contados no horário de Brasília; o servidor roda em UTC)
   const series: { label: string; value: number }[] = []
+  const current = brYearMonth(now)
   for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const d = new Date(Date.UTC(current.year, current.month - 1 - i, 15, 12))
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
     const value = charges.filter((c) => c.due_date.startsWith(key)).reduce((s, c) => s + Number(c.amount), 0)
-    series.push({ label: d.toLocaleDateString('pt-BR', { month: 'short' }), value })
+    series.push({ label: d.toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }), value })
   }
 
   // Ranking de unidades

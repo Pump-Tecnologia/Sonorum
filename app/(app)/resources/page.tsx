@@ -84,7 +84,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
 
       {view === 'list' ? (
         list.length === 0 ? (
-          <p className={styles.empty}>Nenhum recurso com esses filtros. Tente outra área ou limpe os filtros.</p>
+          <p className={styles.empty}>Nenhum recurso com esses filtros.</p>
         ) : (
           <ul className={styles.list} aria-label="Recursos">
             {list.map((r) => <ResourceRow key={r.id} r={r} fileUrl={urlOf(r.file_path)} />)}
@@ -102,7 +102,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
             </Shelf>
           )}
           {filtered && list.length === 0 && (
-            <p className={styles.empty}>Nenhum recurso com esses filtros. Tente outra área ou limpe os filtros.</p>
+            <p className={styles.empty}>Nenhum recurso com esses filtros.</p>
           )}
         </>
       )}

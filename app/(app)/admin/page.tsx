@@ -337,7 +337,7 @@ export default async function AdminDashboard() {
             <p className={styles.empty}>Sem presenças registradas no mês.</p>
           ) : (
             <div className={styles.tableWrap}>
-              <table className={styles.table}>
+              <table className={`${styles.table} ${styles.tableStack}`}>
                 <thead>
                   <tr><th>Aluno</th><th className={styles.num}>Presenças</th><th className={styles.num}>Faltas</th><th className={styles.num}>Taxa</th></tr>
                 </thead>
@@ -345,9 +345,9 @@ export default async function AdminDashboard() {
                   {attendance.slice(0, ATTENDANCE_ROWS).map((a) => (
                     <tr key={a.id}>
                       <td><Link href={`/admin/students/${a.id}`}>{a.name}</Link></td>
-                      <td className={styles.num}>{a.attended}</td>
-                      <td className={styles.num}>{a.missed}</td>
-                      <td className={styles.num}><StatusPill tone={a.rate >= 80 ? 'success' : a.rate >= 60 ? 'warning' : 'danger'}>{a.rate}%</StatusPill></td>
+                      <td className={styles.num} data-label="Presenças">{a.attended}</td>
+                      <td className={styles.num} data-label="Faltas">{a.missed}</td>
+                      <td className={styles.num} data-label="Taxa"><StatusPill tone={a.rate >= 80 ? 'success' : a.rate >= 60 ? 'warning' : 'danger'}>{a.rate}%</StatusPill></td>
                     </tr>
                   ))}
                 </tbody>
@@ -361,7 +361,7 @@ export default async function AdminDashboard() {
             <p className={styles.empty}>Sem aulas no mês.</p>
           ) : (
             <div className={styles.tableWrap}>
-              <table className={styles.table}>
+              <table className={`${styles.table} ${styles.tableStack}`}>
                 <thead>
                   <tr><th>Professor</th><th className={styles.num}>Realizadas</th><th className={styles.num}>Faltas</th><th className={styles.num}>A lançar</th><th className={styles.num}>Conclusão</th></tr>
                 </thead>
@@ -369,10 +369,10 @@ export default async function AdminDashboard() {
                   {productivity.map((p) => (
                     <tr key={p.name}>
                       <td>{p.name}</td>
-                      <td className={styles.num}>{p.done}</td>
-                      <td className={styles.num}>{p.missed}</td>
-                      <td className={styles.num}>{p.toMark}</td>
-                      <td className={styles.num}><StatusPill tone={p.doneRate >= 80 ? 'success' : p.doneRate >= 50 ? 'warning' : 'neutral'}>{p.doneRate}%</StatusPill></td>
+                      <td className={styles.num} data-label="Realizadas">{p.done}</td>
+                      <td className={styles.num} data-label="Faltas">{p.missed}</td>
+                      <td className={styles.num} data-label="A lançar">{p.toMark}</td>
+                      <td className={styles.num} data-label="Conclusão"><StatusPill tone={p.doneRate >= 80 ? 'success' : p.doneRate >= 50 ? 'warning' : 'neutral'}>{p.doneRate}%</StatusPill></td>
                     </tr>
                   ))}
                 </tbody>
