@@ -5,6 +5,7 @@ import { RestoreButton } from '@/components/admin/RestoreButton'
 import { ExternalLink } from '@/components/ds/ExternalLink'
 import { IconArrowRight, IconPlus } from '@/components/ds/icons'
 import { InfoButton } from '@/components/ds/InfoButton'
+import { infoLabel } from '@/components/ds/infoLabel'
 import { MoreMenu } from '@/components/ds/MoreMenu'
 import dsStyles from '@/components/ds/ds.module.css'
 import { areaMeta, contentMeta, coverFor, difficultyLevel, topicMeta, type Cover } from '@/components/resources/resource-meta'
@@ -192,7 +193,7 @@ export function Shelf({
         <div className={styles.topicText}>
           <div className={styles.topicNameRow}>
             <h2 id={id} className={styles.topicName}>{title}</h2>
-            <InfoButton label={`Sobre ${title.toLowerCase()}`}>{hint}</InfoButton>
+            <InfoButton label={infoLabel(title)}>{hint}</InfoButton>
           </div>
         </div>
         <span className={styles.topicCount}>{count} {count === 1 ? 'recurso' : 'recursos'}</span>
@@ -224,7 +225,7 @@ export function TopicSection({
         <div className={styles.topicText}>
           <div className={styles.topicNameRow}>
             <h2 id={id} className={styles.topicName}>{category}</h2>
-            {topic.hint && <InfoButton label={`Sobre ${category.toLowerCase()}`}>{topic.hint}</InfoButton>}
+            {topic.hint && <InfoButton label={infoLabel(category)}>{topic.hint}</InfoButton>}
           </div>
         </div>
         <span className={styles.topicCount}>{count} {count === 1 ? unit[0] : unit[1]}</span>
