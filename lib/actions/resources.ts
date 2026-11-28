@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { CATEGORIES, INST_CATEGORIES, DIFFICULTIES, CONTENT_TYPES } from '@/lib/constants/resources'
 import { deleteResourceFile, uploadResourceFile } from '@/lib/storage/resources'
-import { provisionSchoolLibrary } from '@/lib/actions/resource-templates'
+import { copyCatalogToSchool } from '@/lib/resources/catalog'
 
 export type ResourceActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
 
@@ -216,8 +216,8 @@ export async function restoreResource(formData: FormData) {
 // Restaura a BIBLIOTECA: recria as cópias dos templates que a escola excluiu.
 export async function restoreLibrary() {
   const me = await requireStaff()
-  if (!me?.schoolId) return
-  await provisionSchoolLibrary(me.schoolId)
+  if (!me) return
+  await copyCatalogToSchool(me.schoolId)
   revalidatePath('/resources')
 }
 
