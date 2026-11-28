@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 
 import { useArmed } from '@/components/ds/useArmed'
+import { buttonClass } from '@/components/ds/buttonClass'
 import { resetUserPassword, type ResetPasswordState } from '@/lib/actions/credentials'
 
 const initial: ResetPasswordState = { ok: false }
@@ -14,7 +15,7 @@ export function ResetPasswordButton({ userId, userName, className }: { userId: s
   const { armed, arm, disarm } = useArmed()
 
   const inMenu = Boolean(className)
-  const buttonClass = className ?? 'sn-btn sn-btn-sm sn-btn-ghost'
+  const triggerClass = className ?? buttonClass('ghost', 'sm')
   const question = `Enviar o link de nova senha para ${userName}?`
 
   return (
@@ -29,11 +30,11 @@ export function ResetPasswordButton({ userId, userName, className }: { userId: s
           <span className={inMenu ? 'px-3 pt-2 pb-1 text-[13px] text-[var(--sn-text-muted)]' : 'text-[13px] text-[var(--sn-text-muted)]'}>
             {question}
           </span>
-          <button type="submit" className={buttonClass} aria-label={question}>Enviar link</button>
-          <button type="button" onClick={disarm} className={buttonClass}>Voltar</button>
+          <button type="submit" className={triggerClass} aria-label={question}>Enviar link</button>
+          <button type="button" onClick={disarm} className={triggerClass}>Voltar</button>
         </>
       ) : (
-        <button type="button" onClick={arm} disabled={pending} className={buttonClass}>
+        <button type="button" onClick={arm} disabled={pending} className={triggerClass}>
           {pending ? 'Enviando…' : 'Redefinir senha'}
         </button>
       )}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 
 import { SubmitButton } from '@/components/ds/Button'
 import { Field, FieldRow, Input, Select } from '@/components/ds/Field'
@@ -8,7 +8,7 @@ import { InfoButton } from '@/components/ds/InfoButton'
 import { SchoolPlanOptions } from '@/components/superadmin/SchoolPlanOptions'
 import { Card } from '@/components/ui/Card'
 import { updateSchool, type SchoolActionState } from '@/lib/actions/schools'
-import { OVERRIDABLE_FEATURES, type OverridableFeature } from '@/lib/constants/plans'
+import { OVERRIDABLE_FEATURES, planFeatures, type OverridableFeature } from '@/lib/constants/plans'
 import { TRANSCRIPTION_ENABLED } from '@/lib/constants/transcription'
 
 interface SchoolEditData {
@@ -26,7 +26,7 @@ const FEATURE_LABELS: Record<OverridableFeature, string> = {
   financial: 'Financeiro',
   reports: 'Relatórios',
   transcription: 'Transcrição IA',
-  branding: 'Branding',
+  branding: 'Marca da escola',
   whatsappOfficial: 'WhatsApp oficial',
 }
 
@@ -40,6 +40,9 @@ function overrideValue(overrides: Record<string, boolean>, key: OverridableFeatu
 export function SchoolEditForm({ school }: { school: SchoolEditData }) {
   const [state, action] = useActionState(updateSchool, initial)
   const fe = state.fieldErrors ?? {}
+  // "Padrão do plano" mostra o que o plano escolhido libera, e muda junto com ele.
+  const [planType, setPlanType] = useState(school.planType)
+  const planDefaults = planFeatures(planType)
 
   return (
     <Card className="max-w-xl">
@@ -51,7 +54,7 @@ export function SchoolEditForm({ school }: { school: SchoolEditData }) {
 
         <FieldRow>
           <Field label="Plano" htmlFor="planType" error={fe.planType}>
-            <Select id="planType" name="planType" defaultValue={school.planType}>
+            <Select id="planType" name="planType" value={planType} onChange={(event) => setPlanType(event.target.value)}>
               <SchoolPlanOptions />
             </Select>
           </Field>
@@ -99,7 +102,7 @@ export function SchoolEditForm({ school }: { school: SchoolEditData }) {
                   name={`ov_${key}`}
                   defaultValue={overrideValue(school.featureOverrides, key)}
                 >
-                  <option value="">Padrão do plano</option>
+                  <option value="">{`Padrão do plano (${planDefaults[key] ? 'ativado' : 'desativado'})`}</option>
                   <option value="on">Ativado</option>
                   <option value="off">Desativado</option>
                 </Select>

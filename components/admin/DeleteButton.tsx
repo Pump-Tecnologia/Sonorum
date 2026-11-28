@@ -1,8 +1,8 @@
 'use client'
 
+import { buttonClass } from '@/components/ds/buttonClass'
 import { PlainSubmit } from '@/components/ds/PlainSubmit'
 import { useArmed } from '@/components/ds/useArmed'
-import { cn } from '@/lib/cn'
 
 type Action = (formData: FormData) => void | Promise<void>
 
@@ -27,7 +27,7 @@ export function DeleteButton({
   // Confirmação em duas etapas inline (sem window.confirm): 1º clique arma, 2º envia.
   const { armed, arm, disarm, hold } = useArmed()
 
-  const baseClass = buttonClassName ?? cn('sn-btn sn-btn-sm sn-btn-danger', className)
+  const baseClass = buttonClassName ?? buttonClass('danger', 'sm', className)
 
   return (
     <form action={action} onSubmit={hold} className="inline-flex items-center gap-2">
@@ -37,7 +37,7 @@ export function DeleteButton({
       {armed ? (
         <>
           <PlainSubmit className={baseClass} ariaLabel={confirmText} pendingLabel={pendingLabel}>Confirmar</PlainSubmit>
-          <button type="button" onClick={disarm} className="sn-btn sn-btn-sm sn-btn-ghost">Voltar</button>
+          <button type="button" onClick={disarm} className={buttonClass('ghost', 'sm')}>Voltar</button>
         </>
       ) : (
         <button type="button" onClick={arm} className={baseClass}>

@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonClass } from '@/components/ds/buttonClass'
 import { IconTrash } from '@/components/ds/icons'
 import { PlainSubmit } from '@/components/ds/PlainSubmit'
 import { useArmed } from '@/components/ds/useArmed'
@@ -29,8 +30,8 @@ export function RemoveIconButton({ action, hidden, label, className, formClassNa
       ))}
       {armed ? (
         <>
-          <PlainSubmit className="sn-btn sn-btn-sm sn-btn-danger" ariaLabel={label} pendingLabel="Removendo…">Remover</PlainSubmit>
-          <button type="button" onClick={disarm} className="sn-btn sn-btn-sm sn-btn-ghost">Voltar</button>
+          <PlainSubmit className={buttonClass('danger', 'sm')} ariaLabel={label} pendingLabel="Removendo…">Remover</PlainSubmit>
+          <button type="button" onClick={disarm} className={buttonClass('ghost', 'sm')}>Voltar</button>
         </>
       ) : (
         <button type="button" onClick={arm} className={className} aria-label={label} title={label}>

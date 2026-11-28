@@ -117,7 +117,7 @@
   line-height: 1.2;
 }
 .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.status-neutral { color: var(--sn-text-muted); background: #eef3ef; }
+.status-neutral { color: var(--sn-text-muted); background: var(--sn-neutral-soft); }
 .status-brand { color: var(--sn-ink-soft); background: var(--sn-mint-soft); }
 .status-success { color: var(--sn-success); background: var(--sn-success-soft); }
 .status-warning { color: var(--sn-warning); background: var(--sn-warning-soft); }

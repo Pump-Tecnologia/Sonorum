@@ -2,6 +2,8 @@ import { PrintButton } from '@/components/app/PrintButton'
 import { SCHOOL_BRAND_COLOR_ENABLED } from '@/lib/constants/branding'
 import { createAdminClient } from '@/lib/supabase/server'
 
+import styles from './report.module.css'
+
 export const metadata = { title: 'Relatório de aula' }
 
 const SKILLS: { key: string; label: string }[] = [
@@ -31,7 +33,7 @@ export default async function ReportPage({ params }: { params: Promise<{ lessonI
   if (!lesson || !report) {
     return (
       <Shell>
-        <p className="text-center text-sm text-ink-muted">Relatório não encontrado ou ainda não preenchido.</p>
+        <p className={styles.missing}>Relatório não encontrado ou ainda não preenchido.</p>
       </Shell>
     )
   }
@@ -47,80 +49,77 @@ export default async function ReportPage({ params }: { params: Promise<{ lessonI
   const reachedBpm = report.reached_bpm as number | null
 
   return (
-    <Shell>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <Shell accent={accent}>
+      <header className={styles.header}>
+        <div className={styles.school}>
           {school?.logo_path && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={school.logo_path} alt="" width={40} height={40} className="h-10 w-10 rounded-lg object-contain" />
+            <img src={school.logo_path} alt="" width={40} height={40} className={styles.logo} />
           )}
-          <span className="text-lg font-semibold" style={{ color: accent }}>{schoolName}</span>
+          <span className={styles.schoolName}>{schoolName}</span>
         </div>
-        <div className="print:hidden">
+        <div className={styles.print}>
           <PrintButton />
         </div>
-      </div>
+      </header>
 
-      <h1 className="text-2xl font-bold text-ink">Relatório de aula</h1>
-      <p className="mt-1 text-sm text-ink-muted">
+      <h1 className={styles.title}>Relatório de aula</h1>
+      <p className={styles.meta}>
         {lesson.title}{student?.name ? ` de ${student.name}` : ''}
-        <span className="block first-letter:uppercase">{dateLabel}</span>
+        <span>{dateLabel}</span>
       </p>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <div className={styles.grid}>
         {SKILLS.map((s) => {
           const v = Number(report[s.key] ?? 0)
           return (
-            <div key={s.key} className="rounded-xl border border-hairline p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-ink">{s.label}</span>
-                <span className="text-sm font-bold" style={{ color: accent }}>{v}/5</span>
+            <div key={s.key} className={styles.tile}>
+              <div className={styles.tileHead}>
+                <span>{s.label}</span>
+                <span className={styles.score}>{v}/5</span>
               </div>
-              <div className="mt-2 flex gap-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <span key={n} className="h-2 flex-1 rounded-full" style={{ backgroundColor: n <= v ? accent : '#e3ece6' }} />
-                ))}
+              <div className={styles.bar} aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= v || undefined} />)}
               </div>
             </div>
           )
         })}
       </div>
 
-      {(report.current_song || (initialBpm && reachedBpm)) && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      {(report.current_song || (initialBpm && reachedBpm) || lesson.notes) && (
+        <div className={styles.grid}>
           {report.current_song && (
-            <div className="rounded-xl border border-hairline p-4">
-              <p className="text-xs uppercase tracking-wide text-ink-muted">Música atual</p>
-              <p className="mt-1 font-medium text-ink">{String(report.current_song)}</p>
+            <div className={styles.tile}>
+              <p className={styles.label}>Música atual</p>
+              <p className={styles.value}>{String(report.current_song)}</p>
             </div>
           )}
           {initialBpm && reachedBpm && (
-            <div className="rounded-xl border border-hairline p-4">
-              <p className="text-xs uppercase tracking-wide text-ink-muted">BPM</p>
-              <p className="mt-1 font-medium text-ink">{initialBpm} → {reachedBpm}</p>
+            <div className={styles.tile}>
+              <p className={styles.label}>BPM</p>
+              <p className={styles.value}>{initialBpm} → {reachedBpm}</p>
+            </div>
+          )}
+          {lesson.notes && (
+            <div className={`${styles.tile} ${styles.tileWide}`}>
+              <p className={styles.label}>Observações</p>
+              <p className={styles.notes}>{lesson.notes}</p>
             </div>
           )}
         </div>
       )}
 
-      {lesson.notes && (
-        <div className="mt-4 rounded-xl border border-hairline p-4">
-          <p className="text-xs uppercase tracking-wide text-ink-muted">Observações</p>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-ink">{lesson.notes}</p>
-        </div>
-      )}
-
-      <p className="mt-8 text-center text-xs text-ink-muted">Gerado pelo Sonorum para {schoolName}</p>
+      <p className={styles.footer}>Gerado pelo Sonorum para {schoolName}</p>
     </Shell>
   )
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ accent = '#25463c', children }: { accent?: string; children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-surface-muted px-4 py-10 print:bg-white print:py-0">
-      <div className="mx-auto max-w-2xl rounded-3xl border border-hairline bg-surface p-8 shadow-sm print:border-0 print:shadow-none">
+    <main className={styles.page}>
+      <article className={styles.card} style={{ '--accent': accent } as React.CSSProperties}>
         {children}
-      </div>
+      </article>
     </main>
   )
 }

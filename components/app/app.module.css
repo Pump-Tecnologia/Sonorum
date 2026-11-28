@@ -428,11 +428,11 @@
   padding: 8px 8px 8px 20px;
   border-radius: var(--sn-radius-pill);
   background: var(--sn-ink);
-  color: #f4f9f4;
+  color: var(--sn-on-ink);
   box-shadow: var(--sn-shadow-pop);
   font-family: var(--sn-font);
 }
-.impersonationText { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; font-size: 14px; color: #c9ddd1; }
+.impersonationText { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; font-size: 14px; color: var(--sn-on-ink-muted); }
 .impersonationText strong { font-weight: 600; color: #fff; }
 .impersonationDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sn-mint); box-shadow: 0 0 0 4px #7cc99b33; }
 .impersonation .impersonationStop { color: var(--sn-ink-strong); background: var(--sn-mint); box-shadow: none; }
@@ -578,7 +578,7 @@
   padding: 18px;
   border-radius: var(--sn-radius-xl);
   background: var(--sn-ink);
-  color: #f4f9f4;
+  color: var(--sn-on-ink);
   box-shadow: var(--sn-shadow-pop);
   font-family: var(--sn-font);
 }
@@ -587,8 +587,8 @@
 .reminderWhen { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: var(--sn-mint); }
 .reminderDot { width: 8px; height: 8px; border-radius: 50%; background: var(--sn-mint); box-shadow: 0 0 0 4px #7cc99b33; }
 .reminderName { margin: 6px 0 0; overflow: hidden; font-size: 18px; font-weight: 600; letter-spacing: -.3px; text-overflow: ellipsis; white-space: nowrap; }
-.reminderTitle { margin: 2px 0 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: #c9ddd1; }
-.reminderClose { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #c9ddd1; cursor: pointer; }
+.reminderTitle { margin: 2px 0 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: var(--sn-on-ink-muted); }
+.reminderClose { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--sn-on-ink-muted); cursor: pointer; }
 .reminderClose svg { width: 18px; height: 18px; }
 .reminderClose:hover { background: #ffffff1f; color: #fff; }
 .reminderClose:focus-visible, .reminderOpen:focus-visible, .reminderMissed:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sn-mint); }

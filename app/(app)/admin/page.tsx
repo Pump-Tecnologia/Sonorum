@@ -294,7 +294,7 @@ export default async function AdminDashboard() {
               <ul className={styles.rows}>
                 {teachers.map((t) => (
                   <li key={t.id}>
-                    <div className={styles.row}>
+                    <div className={`${styles.row} ${styles.rowWrap}`}>
                       <span className={styles.rowMain}><span className={styles.rowName}>{t.name}</span></span>
                       <span className={styles.rowEnd}>
                         <span><strong>{t.completed}</strong> aulas</span>

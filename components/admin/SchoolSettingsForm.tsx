@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useActionState, useState } from 'react'
 
 import { Card } from '@/components/ui/Card'
@@ -127,7 +126,7 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
           ) : (
             <div className="sn-subpanel flex flex-wrap items-center justify-between gap-3 border border-dashed border-(--sn-hairline-strong) shadow-none">
               <p className="m-0 text-[15px] text-(--sn-ink)">{SCHOOL_BRAND_COLOR_ENABLED ? 'Logo e cores da marca' : 'Logo e nome da marca'} no plano Premium</p>
-              <Link href="/upgrade" className="sn-btn sn-btn-sm sn-btn-secondary">Ver planos</Link>
+              <LinkButton href="/upgrade" variant="soft" size="sm">Ver planos</LinkButton>
             </div>
           )}
 

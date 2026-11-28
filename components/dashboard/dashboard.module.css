@@ -35,8 +35,8 @@
 .empty { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sn-text-muted); }
 
 /* ── Banner do plano grátis ──────────────────────────────────────────────── */
-.planBanner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 20px; padding: 18px 18px 18px 24px; border-radius: var(--sn-radius-xl); background: var(--sn-ink); color: #f4f9f4; box-shadow: var(--sn-shadow-pop); }
-.planBanner p { margin: 0; font-size: 15px; color: #c9ddd1; }
+.planBanner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 20px; padding: 18px 18px 18px 24px; border-radius: var(--sn-radius-xl); background: var(--sn-ink); color: var(--sn-on-ink); box-shadow: var(--sn-shadow-pop); }
+.planBanner p { margin: 0; font-size: 15px; color: var(--sn-on-ink-muted); }
 .planBanner strong { font-weight: 600; color: #fff; }
 .planBanner .planCta { color: var(--sn-ink-strong); background: var(--sn-mint); box-shadow: none; }
 .planBanner .planCta:hover { background: var(--sn-mint-hover); }
@@ -115,7 +115,7 @@ a.row:hover .chevron { transform: translateX(2px); color: var(--sn-ink); }
 
 /* ── Hero da próxima aula (professor e aluno) ────────────────────────────── */
 .next { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px 28px; margin-bottom: 20px; padding: 28px; }
-.nextLive { background: var(--sn-ink); color: #f4f9f4; border: 0; box-shadow: var(--sn-shadow-pop); }
+.nextLive { background: var(--sn-ink); color: var(--sn-on-ink); border: 0; box-shadow: var(--sn-shadow-pop); }
 .nextWho { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .nextWho .nextAvatar { width: 64px; height: 64px; font-size: 22px; }
 .nextWhen { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 500; color: var(--sn-text-muted); }
@@ -127,7 +127,7 @@ a.row:hover .chevron { transform: translateX(2px); color: var(--sn-ink); }
 @keyframes live-pulse { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 .nextName { margin: 4px 0 0; font-size: clamp(24px, 1.2rem + 1vw, 32px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; overflow-wrap: anywhere; }
 .nextMeta { margin: 6px 0 0; font-size: 14px; color: var(--sn-text-muted); }
-.nextLive .nextMeta { color: #c9ddd1; }
+.nextLive .nextMeta { color: var(--sn-on-ink-muted); }
 .nextNote { max-width: 560px; margin: 12px 0 0; padding: 10px 14px; border-radius: var(--sn-radius-md); background: #ffffffa6; box-shadow: inset 0 0 0 1px var(--sn-hairline); font-size: 14px; line-height: 1.5; color: var(--sn-ink-soft); }
 .nextLive .nextNote { background: #ffffff14; box-shadow: none; color: #e4efe8; }
 .nextLive .nextCta { color: var(--sn-ink-strong); background: var(--sn-mint); box-shadow: none; }
@@ -171,6 +171,9 @@ a.row:hover .chevron { transform: translateX(2px); color: var(--sn-ink); }
   .row .avatar { display: none; }
   .rowTime { width: 44px; font-size: 14px; }
   .rowEnd { gap: 6px; }
+  /* Linha com vários números no fim: os números descem e o nome aparece inteiro. */
+  .rowWrap { flex-wrap: wrap; row-gap: 2px; }
+  .rowWrap .rowMain { flex-basis: 100%; }
 
   /* Tabela em cartões: cada linha empilha os dados com o nome da coluna ao lado
      e as ações ficam visíveis, sem rolar de lado. */
