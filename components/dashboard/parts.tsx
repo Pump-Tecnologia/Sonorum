@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Avatar } from '@/components/ds/Avatar'
 import { IconArrowRight, IconChevronRight } from '@/components/ds/icons'
 import { InfoButton } from '@/components/ds/InfoButton'
+import { infoLabel } from '@/components/ds/infoLabel'
 import { StatusPill } from '@/components/ds/StatusPill'
 import styles from '@/components/dashboard/dashboard.module.css'
 import type { InstrumentTone } from '@/lib/constants/instrument-tone'
@@ -18,7 +19,7 @@ export function DashHeader({ kicker, title, info, actions }: { kicker?: string; 
         {kicker && <p className={styles.kicker}>{kicker}</p>}
         <div className={styles.titleRow}>
           <h1 className={styles.title}>{title}</h1>
-          {info && <InfoButton label={`Sobre ${title.toLowerCase()}`}>{info}</InfoButton>}
+          {info && <InfoButton label={infoLabel(title)}>{info}</InfoButton>}
         </div>
       </div>
       {actions && <div className={styles.actions}>{actions}</div>}
@@ -69,7 +70,7 @@ export function Panel({ title, id, link, info, badge, className, children }: Pan
       <div className={styles.panelHead}>
         <div className={styles.panelTitleRow}>
           <h2 id={id} className={styles.panelTitle}>{title}</h2>
-          {info && <InfoButton label={`Sobre ${title.toLowerCase()}`}>{info}</InfoButton>}
+          {info && <InfoButton label={infoLabel(title)}>{info}</InfoButton>}
         </div>
         {badge}
         {link && <Link href={link.href} className={styles.panelLink}>{link.label} <IconArrowRight /></Link>}

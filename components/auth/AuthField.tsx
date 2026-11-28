@@ -1,6 +1,7 @@
 import styles from '@/components/auth/auth.module.css'
 import { linkFieldControl } from '@/components/ds/Field'
 import { InfoButton } from '@/components/ds/InfoButton'
+import { infoLabel } from '@/components/ds/infoLabel'
 
 interface AuthFieldProps {
   label: string
@@ -21,7 +22,7 @@ export function AuthField({ label, htmlFor, error, hint, info, children }: AuthF
       {info ? (
         <div className={styles.labelRow}>
           {labelEl}
-          <InfoButton label={`Sobre ${label.toLowerCase()}`}>{info}</InfoButton>
+          <InfoButton label={infoLabel(label)}>{info}</InfoButton>
         </div>
       ) : labelEl}
       {linkFieldControl(children, htmlFor, error, messageId)}

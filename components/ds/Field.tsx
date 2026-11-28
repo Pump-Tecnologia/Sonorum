@@ -2,6 +2,7 @@ import { Children, cloneElement, isValidElement } from 'react'
 
 import styles from '@/components/ds/ds.module.css'
 import { InfoButton } from '@/components/ds/InfoButton'
+import { infoLabel } from '@/components/ds/infoLabel'
 import { cn } from '@/lib/cn'
 
 interface FieldProps {
@@ -44,7 +45,7 @@ export function Field({ label, htmlFor, error, hint, info, children }: FieldProp
       {info ? (
         <div className={styles.labelRow}>
           <label htmlFor={htmlFor} className={styles.label}>{label}</label>
-          <InfoButton label={`Sobre ${label.toLowerCase()}`}>{info}</InfoButton>
+          <InfoButton label={infoLabel(label)}>{info}</InfoButton>
         </div>
       ) : (
         <label htmlFor={htmlFor} className={styles.label}>{label}</label>
