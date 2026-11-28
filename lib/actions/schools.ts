@@ -8,7 +8,7 @@ import { sendCredentialsEmail } from '@/lib/notifications/credentials'
 import { getCurrentUser } from '@/lib/auth/session'
 import { OVERRIDABLE_FEATURES, planFeatures } from '@/lib/constants/plans'
 import { createUserWithProfile, generatePassword } from '@/lib/users/admin'
-import { provisionSchoolLibrary } from '@/lib/actions/resource-templates'
+import { copyCatalogToSchool } from '@/lib/resources/catalog'
 
 // Lê os toggles de recurso do form (ov_<feature> = ''|'on'|'off') e monta o
 // objeto de override por escola. Vazio → null (sem override, segue o plano).
@@ -145,7 +145,7 @@ export async function createSchool(
   }
 
   // Escola nasce com a biblioteca de recursos do catálogo (cópias editáveis).
-  await provisionSchoolLibrary(school.id)
+  await copyCatalogToSchool(school.id)
 
   revalidatePath('/superadmin')
   return { ok: true, createdEmail: adminEmail }

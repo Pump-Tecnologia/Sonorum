@@ -41,7 +41,7 @@ Este documento acompanha a revisão funcional do Sonorum desde a infraestrutura 
 6. **A volta da impersonação confiava em cookie editável.** Corrigido com cookie HMAC, validade, vínculo da sessão alvo, revalidação do papel/escopo do operador e retorno auditado.
 7. **Páginas Super Admin consultavam service-role sem validar papel no servidor.** Corrigido com layout de autorização; o proxy também falha fechado quando não consegue ler um papel válido. O Auth Hook ainda precisa estar ativo no Supabase.
 8. **Criação de escola Solo podia deixar de criar o vínculo de professor.** Corrigido nos fluxos Super Admin e cadastro público; falha no vínculo agora desfaz a criação.
-9. **`provisionSchoolLibrary` era uma ação service-role sem autorização própria.** Corrigido: exige Super Admin no ponto de entrada.
+9. **`provisionSchoolLibrary` era uma ação service-role sem autorização própria.** Corrigido: a cópia do catálogo fica num módulo só de servidor (`lib/resources/catalog.ts`) e cada ação confere quem chama antes de usá-la.
 10. **Credenciais eram enviadas em texto e a tela exibia senha temporária.** Corrigido: criação individual, criação de escola, importação e redefinição agora enviam link de uso único para definir senha; falha no e-mail reverte a nova conta. E-mail de produção sem Resend configurado agora retorna erro em vez de sucesso fictício.
 11. **Aprovação de cobrança SaaS podia associar webhook à tentativa mais recente e não conferia o valor.** Corrigido com referência própria por tentativa, resolução por payment ID, falha fechada em ambiguidades legadas e comparação de centavos.
 12. **Aprovação da cobrança e extensão do plano eram duas gravações separadas.** Corrigido por RPC transacional idempotente em `0031_atomic_saas_payment_approval.sql`.

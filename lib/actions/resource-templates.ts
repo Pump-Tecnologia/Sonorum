@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
+import { copyCatalogToSchool } from '@/lib/resources/catalog'
 import { CATEGORIES, INST_CATEGORIES, DIFFICULTIES, CONTENT_TYPES } from '@/lib/constants/resources'
 
 export type TemplateActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
@@ -102,49 +103,13 @@ export async function deleteTemplate(formData: FormData) {
   revalidatePath('/superadmin/biblioteca')
 }
 
-// ── Provisionamento: copia os templates ativos p/ a escola (só os que faltam) ──
-export async function provisionSchoolLibrary(schoolId: string): Promise<number> {
-  if (!(await requireSuperadmin())) return 0
-  const admin = await createAdminClient()
-
-  const [{ data: templates }, { data: existing }] = await Promise.all([
-    admin.from('resource_templates').select('*').eq('active', true),
-    admin.from('pedagogical_resources').select('template_id').eq('school_id', schoolId).not('template_id', 'is', null),
-  ])
-  if (!templates?.length) return 0
-
-  const have = new Set((existing ?? []).map((r) => r.template_id))
-  const toCopy = templates.filter((t) => !have.has(t.id))
-  if (!toCopy.length) return 0
-
-  const rows = toCopy.map((t) => ({
-    school_id: schoolId,
-    title: t.title,
-    description: t.description,
-    category: t.category ?? 'Aquecimento',
-    instrument_category: t.instrument_category,
-    instrument: t.instrument,
-    difficulty: t.difficulty ?? 'Iniciante',
-    content_type: t.content_type,
-    body: t.body,
-    file_path: t.file_path,
-    content_link: t.content_link,
-    template_id: t.id,
-    template_version: t.version,
-    customized: false,
-  }))
-  const { error } = await admin.from('pedagogical_resources').insert(rows)
-  if (error) return 0
-  return rows.length
-}
-
 // Superadmin: empurra o catálogo p/ todas as escolas (só o que falta em cada).
 export async function provisionAllSchools() {
   if (!(await requireSuperadmin())) return
   const admin = await createAdminClient()
   const { data: schools } = await admin.from('schools').select('id')
   for (const s of schools ?? []) {
-    await provisionSchoolLibrary(s.id)
+    await copyCatalogToSchool(s.id)
   }
   revalidatePath('/superadmin/biblioteca')
 }
