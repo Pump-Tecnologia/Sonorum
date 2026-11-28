@@ -22,6 +22,9 @@ function load(path, mocks) {
   return exports
 }
 
+// Módulo real do projeto: as mensagens testadas são as que o usuário vê.
+const planLimitMessages = load('../lib/plan-limit-messages.ts', {})
+
 test('createStudent recusa usuário sem escola ou que não é admin', async () => {
   const { createStudent } = load('../lib/actions/students.ts', {
     'next/cache': { revalidatePath: () => {} },
@@ -32,6 +35,7 @@ test('createStudent recusa usuário sem escola ou que não é admin', async () =
     '@/lib/queries/teachers': { isActiveTeacherOfSchool: async () => true },
     '@/lib/notifications/credentials': { sendCredentialsEmail: async () => ({ ok: true }) },
     '@/lib/users/admin': { createUserWithProfile: async () => ({ ok: true, userId: 'u1' }), generatePassword: () => 'pass' },
+    '@/lib/plan-limit-messages': planLimitMessages,
   })
   const res = await createStudent({ ok: false }, new FormData())
   assert.equal(res.ok, false)
@@ -74,6 +78,7 @@ test('createStudent bloqueia criação quando cota de alunos do plano é atingid
     '@/lib/queries/teachers': { isActiveTeacherOfSchool: async () => true },
     '@/lib/notifications/credentials': { sendCredentialsEmail: async () => ({ ok: true }) },
     '@/lib/users/admin': { createUserWithProfile: async () => ({ ok: true, userId: 'u1' }), generatePassword: () => 'pass' },
+    '@/lib/plan-limit-messages': planLimitMessages,
   })
 
   const form = new FormData()
@@ -81,7 +86,7 @@ test('createStudent bloqueia criação quando cota de alunos do plano é atingid
   form.set('email', 'aluno@teste.com')
   const res = await createStudent({ ok: false }, form)
   assert.equal(res.ok, false)
-  assert.match(res.error, /Limite de 5 alunos atingido/)
+  assert.equal(res.error, 'O plano Essencial chegou ao limite de 5 alunos. Veja os planos para cadastrar mais.')
 })
 
 test('createTeacher bloqueia criação quando cota de professores do plano é atingida', async () => {
@@ -116,6 +121,7 @@ test('createTeacher bloqueia criação quando cota de professores do plano é at
     },
     '@/lib/notifications/credentials': { sendCredentialsEmail: async () => ({ ok: true }) },
     '@/lib/users/admin': { createUserWithProfile: async () => ({ ok: true, userId: 'u1' }), generatePassword: () => 'pass' },
+    '@/lib/plan-limit-messages': planLimitMessages,
   })
 
   const form = new FormData()
@@ -123,7 +129,7 @@ test('createTeacher bloqueia criação quando cota de professores do plano é at
   form.set('email', 'prof@teste.com')
   const res = await createTeacher({ ok: false }, form)
   assert.equal(res.ok, false)
-  assert.match(res.error, /Limite de 1 professor\(es\)/)
+  assert.equal(res.error, 'O plano Essencial chegou ao limite de 1 professor. Veja os planos para cadastrar mais.')
 })
 
 test('formulários de pessoa e importação registram cancelamento de reset automático', () => {
