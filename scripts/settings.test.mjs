@@ -24,6 +24,9 @@ function load(path, mocks) {
   return exports
 }
 
+// Módulo real do projeto: o teste segue a chave que vale no app.
+const branding = load('../lib/constants/branding.ts', {})
+
 test('updateSchoolSettings recusa quem não é admin', async () => {
   const { updateSchoolSettings } = load('../lib/actions/settings.ts', {
     'next/cache': { revalidatePath: () => {} },
@@ -31,6 +34,7 @@ test('updateSchoolSettings recusa quem não é admin', async () => {
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: {} }) },
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
+    '@/lib/constants/branding': branding,
   })
 
   const form = new FormData()
@@ -46,6 +50,7 @@ test('updateSchoolSettings valida formato da cor primária', async () => {
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { branding: true } }) },
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
+    '@/lib/constants/branding': branding,
   })
 
   const form = new FormData()
@@ -72,6 +77,7 @@ test('updateSchoolSettings no plano com branding rejeita nome > 10 caracteres', 
       }),
     },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
+    '@/lib/constants/branding': branding,
   })
 
   const form = new FormData()
