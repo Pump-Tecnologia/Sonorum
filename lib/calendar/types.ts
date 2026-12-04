@@ -3,6 +3,8 @@
 // fonte da verdade; o calendário externo é espelho.
 
 export interface CalendarEventInput {
+  /** Id estável do evento: repetir o envio atualiza em vez de duplicar. */
+  id?: string | null
   title: string
   description?: string | null
   startISO: string

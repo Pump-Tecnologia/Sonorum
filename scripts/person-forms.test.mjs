@@ -27,6 +27,7 @@ const planLimitMessages = load('../lib/plan-limit-messages.ts', {})
 
 test('createStudent recusa usuário sem escola ou que não é admin', async () => {
   const { createStudent } = load('../lib/actions/students.ts', {
+    '@/lib/calendar/sync': { releaseCalendarAccess: async () => {} },
     'next/cache': { revalidatePath: () => {} },
     'next/navigation': { redirect: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-1' }) },
@@ -44,6 +45,7 @@ test('createStudent recusa usuário sem escola ou que não é admin', async () =
 
 test('createStudent bloqueia criação quando cota de alunos do plano é atingida', async () => {
   const { createStudent } = load('../lib/actions/students.ts', {
+    '@/lib/calendar/sync': { releaseCalendarAccess: async () => {} },
     'next/cache': { revalidatePath: () => {} },
     'next/navigation': { redirect: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
@@ -91,6 +93,7 @@ test('createStudent bloqueia criação quando cota de alunos do plano é atingid
 
 test('createTeacher bloqueia criação quando cota de professores do plano é atingida', async () => {
   const { createTeacher } = load('../lib/actions/teachers.ts', {
+    '@/lib/calendar/sync': { releaseCalendarAccess: async () => {} },
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
     '@/lib/supabase/server': {
