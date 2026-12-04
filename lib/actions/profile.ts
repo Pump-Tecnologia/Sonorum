@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
+import { releaseCalendarAccess } from '@/lib/calendar/sync'
 
 export type ProfileActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
 
@@ -111,6 +112,7 @@ export async function deleteOwnAccount(formData: FormData) {
 
   // Apaga via service-role (cascateia tudo)
   const admin = await createAdminClient()
+  await releaseCalendarAccess(me.id)
   await admin.auth.admin.deleteUser(me.id)
   await supabase.auth.signOut()
 

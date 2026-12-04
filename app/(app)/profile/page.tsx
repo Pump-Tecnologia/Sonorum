@@ -13,7 +13,7 @@ import { createClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Meu perfil' }
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ gcal?: string }> }) {
   const me = await getCurrentUser()
   if (!me) redirect('/login')
 
@@ -25,6 +25,7 @@ export default async function ProfilePage() {
       : Promise.resolve({ data: null }),
   ])
 
+  const { gcal } = await searchParams
   const gcalEnabled = isGoogleCalendarEnabled()
   const { data: gcalConn } = gcalEnabled
     ? await supabase
@@ -58,7 +59,7 @@ export default async function ProfilePage() {
         )}
 
         <div className="lg:col-span-2">
-          <GoogleCalendarConnect enabled={gcalEnabled} connected={Boolean(gcalConn)} />
+          <GoogleCalendarConnect enabled={gcalEnabled} connected={Boolean(gcalConn)} result={gcal} />
         </div>
 
         <Card className="lg:col-span-2">

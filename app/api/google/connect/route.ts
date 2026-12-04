@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 
 import { getCurrentUser } from '@/lib/auth/session'
 import { googleAuthUrl, isGoogleCalendarEnabled } from '@/lib/calendar'
+import { createOAuthState, OAUTH_STATE_COOKIE, OAUTH_STATE_MAX_AGE_S } from '@/lib/calendar/state'
 import { appBaseUrl } from '@/lib/payments'
 
 // Inicia o OAuth do Google Calendar. Inerte (redireciona com aviso) sem creds.
@@ -10,5 +11,15 @@ export async function GET() {
   const me = await getCurrentUser()
   if (!me) return NextResponse.redirect(`${base}/login`)
   if (!isGoogleCalendarEnabled()) return NextResponse.redirect(`${base}/profile?gcal=unavailable`)
-  return NextResponse.redirect(googleAuthUrl(me.id))
+
+  const { state, cookie } = createOAuthState(me.id)
+  const res = NextResponse.redirect(googleAuthUrl(state))
+  res.cookies.set(OAUTH_STATE_COOKIE, cookie, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/google',
+    maxAge: OAUTH_STATE_MAX_AGE_S,
+  })
+  return res
 }

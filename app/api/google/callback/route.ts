@@ -1,32 +1,40 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse, type NextRequest } from 'next/server'
 
 import { getCurrentUser } from '@/lib/auth/session'
-import { exchangeCodeForTokens, isGoogleCalendarEnabled } from '@/lib/calendar'
+import { exchangeCodeForTokens, hasCalendarScope, isGoogleCalendarEnabled } from '@/lib/calendar'
 import { encryptToken } from '@/lib/calendar/crypto'
+import { matchesOAuthState, OAUTH_STATE_COOKIE } from '@/lib/calendar/state'
+import { syncUpcomingLessonsForUser } from '@/lib/calendar/sync'
 import { appBaseUrl } from '@/lib/payments'
 import { createAdminClient } from '@/lib/supabase/server'
 
-// Callback do OAuth: troca o code por tokens e salva a conexão (refresh cifrado).
-export async function GET(req: Request) {
-  const base = appBaseUrl()
-  const back = `${base}/profile`
+// O envio das aulas futuras roda depois da resposta e pode demorar.
+export const maxDuration = 300
+
+// Callback do OAuth: troca o code por tokens, salva a conexão (refresh cifrado)
+// e envia para a agenda as aulas já marcadas.
+export async function GET(req: NextRequest) {
   const url = new URL(req.url)
   const code = url.searchParams.get('code')
   const state = url.searchParams.get('state')
-
-  const me = await getCurrentUser()
-  // state === me.id evita usar o fluxo de outra sessão.
-  if (!me || !isGoogleCalendarEnabled() || !code || state !== me.id) {
-    return NextResponse.redirect(`${back}?gcal=error`)
+  const back = (result: 'connected' | 'denied' | 'error') => {
+    const res = NextResponse.redirect(`${appBaseUrl()}/profile?gcal=${result}`)
+    res.cookies.delete({ name: OAUTH_STATE_COOKIE, path: '/api/google' })
+    return res
   }
 
+  const me = await getCurrentUser()
+  if (!me || !isGoogleCalendarEnabled() || !code) return back('error')
+  if (!matchesOAuthState(req.cookies.get(OAUTH_STATE_COOKIE)?.value, state, me.id)) return back('error')
+
   const tokens = await exchangeCodeForTokens(code)
-  if (!tokens.ok) return NextResponse.redirect(`${back}?gcal=error`)
+  if (!tokens.ok) return back('error')
+  if (!hasCalendarScope(tokens.scope)) return back('denied')
 
   const enc = await encryptToken(tokens.refreshToken)
   const admin = await createAdminClient()
   const now = new Date().toISOString()
-  await admin.from('google_calendar_connections').upsert(
+  const { error } = await admin.from('google_calendar_connections').upsert(
     {
       user_id: me.id,
       school_id: me.schoolId,
@@ -40,6 +48,10 @@ export async function GET(req: Request) {
     },
     { onConflict: 'user_id,provider' },
   )
+  if (error) return back('error')
 
-  return NextResponse.redirect(`${back}?gcal=connected`)
+  const userId = me.id
+  after(() => syncUpcomingLessonsForUser(userId).catch((e) => console.error('Google Agenda: envio das aulas futuras falhou.', e)))
+
+  return back('connected')
 }

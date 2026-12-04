@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
+import { releaseCalendarAccess } from '@/lib/calendar/sync'
 import { sendCredentialsEmail } from '@/lib/notifications/credentials'
 import { createUserWithProfile, generatePassword } from '@/lib/users/admin'
 import { planLimitMessage, teacherCount } from '@/lib/plan-limit-messages'
@@ -241,6 +242,7 @@ export async function deleteTeacher(formData: FormData) {
 
   if (!teacher || teacher.school_id !== me.schoolId) return
 
+  await releaseCalendarAccess(teacher.user_id)
   await admin.auth.admin.deleteUser(teacher.user_id)
   revalidatePath('/admin/teachers')
 }

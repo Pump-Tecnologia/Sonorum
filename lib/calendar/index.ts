@@ -5,7 +5,15 @@ import { mockCalendarProvider } from '@/lib/calendar/mock'
 import type { CalendarProvider } from '@/lib/calendar/types'
 import { appBaseUrl } from '@/lib/payments'
 
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+// Só os eventos das agendas que a própria pessoa possui (as aulas vão na principal).
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned'
+// Escopos que também permitem escrever (conexões feitas com um escopo mais amplo).
+const WRITE_SCOPES = [SCOPE, 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar']
+
+// A tela do Google deixa desmarcar a permissão: confere o que foi concedido.
+export function hasCalendarScope(granted: string | null): boolean {
+  return (granted ?? '').split(' ').some((s) => WRITE_SCOPES.includes(s))
+}
 
 // Liga o provider Google só se as credenciais existirem e não estiver forçado
 // manual. Sem isso, tudo cai no mock (no-op) — a integração fica inerte.
@@ -30,7 +38,6 @@ export function googleAuthUrl(state: string): string {
     response_type: 'code',
     access_type: 'offline',
     prompt: 'consent',
-    include_granted_scopes: 'true',
     scope: SCOPE,
     state,
   })
