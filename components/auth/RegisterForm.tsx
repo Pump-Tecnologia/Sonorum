@@ -9,7 +9,7 @@ import { AuthSubmit } from '@/components/auth/AuthSubmit'
 import styles from '@/components/auth/auth.module.css'
 import { signUp } from '@/lib/auth/actions'
 import type { ActionState } from '@/lib/auth/schemas'
-import { SELLABLE_PLANS } from '@/lib/constants/plans'
+import { PAID_PLANS_ENABLED, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constants/plans'
 
 const initial: ActionState = { ok: false }
 
@@ -20,13 +20,13 @@ export function RegisterForm() {
   const [values, setValues] = useState({ schoolName: '', name: '', email: '' })
   const fe = state.fieldErrors ?? {}
   const params = useSearchParams()
-  // Plano escolhido na landing → após o cadastro, cai no checkout dele.
-  // solo_free é gratuito (não é "sellable") — segue o fluxo de cadastro grátis.
+  // Plano escolhido na landing → com a venda aberta, após o cadastro cai no
+  // checkout dele. solo_free é gratuito (não é "sellable").
   const plan = params.get('plan')
-  const isPaidPlan = SELLABLE_PLANS.includes(plan as (typeof SELLABLE_PLANS)[number])
+  const isPaidPlan = PAID_PLANS_ENABLED && SELLABLE_PLANS.includes(plan as (typeof SELLABLE_PLANS)[number])
   // Nos planos Solo/Solo Essencial/Solo Pro não existe "escola" — o campo
   // vira o nome do trabalho do professor.
-  const isSolo = plan === 'solo_free' || plan === 'solo' || plan === 'solo_pro'
+  const isSolo = isSoloPlanId(plan)
   // Destino interno alternativo (quando não há plano).
   const nextParam = params.get('next')
   const next = nextParam && nextParam.startsWith('/') ? nextParam : null

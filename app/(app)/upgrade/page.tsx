@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/app/PageHeader'
+import { Button } from '@/components/ds/Button'
 import { IconCheck } from '@/components/ds/icons'
 import { StatusPill } from '@/components/ds/StatusPill'
 import styles from '@/components/billing/locked.module.css'
@@ -7,7 +8,7 @@ import { startSaasSubscriptionCheckout } from '@/lib/actions/billing'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
 import { SCHOOL_BRAND_COLOR_ENABLED } from '@/lib/constants/branding'
-import { PLAN_FEATURES, SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
+import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE, PLAN_FEATURES, SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
 import { TRANSCRIPTION_ENABLED } from '@/lib/constants/transcription'
 import { formatBRL } from '@/lib/format'
 import { dateInBR } from '@/lib/timezone'
@@ -66,8 +67,8 @@ export default async function UpgradePage() {
   return (
     <>
       <PageHeader
-        title="Escolha seu plano"
-        info="A cobrança é mensal e automática, no cartão ou no Pix. Você finaliza no ambiente seguro do Asaas, o plano renova sozinho e dá para cancelar quando quiser."
+        title={PAID_PLANS_ENABLED ? 'Escolha seu plano' : 'Planos'}
+        info={PAID_PLANS_ENABLED ? 'A cobrança é mensal e automática, no cartão ou no Pix. Você finaliza no ambiente seguro do Asaas, o plano renova sozinho e dá para cancelar quando quiser.' : undefined}
         subtitle={
           planType === 'free' || planType === 'solo_free'
             ? `Você está no plano ${PLAN_FEATURES[planType as keyof typeof PLAN_FEATURES]?.label ?? 'Essencial'} (grátis)`
@@ -84,6 +85,8 @@ export default async function UpgradePage() {
               }`
         }
       />
+
+      {!PAID_PLANS_ENABLED && <p className={styles.soon} role="status">{PAID_PLANS_SOON_MESSAGE}</p>}
 
       <ul className={styles.plans} aria-label="Planos">
         {visiblePlans.map((plan) => {
@@ -102,12 +105,16 @@ export default async function UpgradePage() {
                   <li key={line}><span className={styles.check}><IconCheck /></span>{line}</li>
                 ))}
               </ul>
-              <CheckoutButton
-                action={startSaasSubscriptionCheckout}
-                planType={plan}
-                label={isCurrent && expirationDate ? 'Renovar assinatura' : 'Assinar'}
-                variant={isCurrent ? 'outline' : 'primary'}
-              />
+              {PAID_PLANS_ENABLED ? (
+                <CheckoutButton
+                  action={startSaasSubscriptionCheckout}
+                  planType={plan}
+                  label={isCurrent && expirationDate ? 'Renovar assinatura' : 'Assinar'}
+                  variant={isCurrent ? 'outline' : 'primary'}
+                />
+              ) : (
+                !isCurrent && <Button disabled variant="soft" className={styles.soonButton}>Em breve</Button>
+              )}
             </li>
           )
         })}

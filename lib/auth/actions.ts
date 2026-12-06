@@ -5,7 +5,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { subscriptionCheckout } from '@/lib/actions/billing'
-import { SELLABLE_PLANS } from '@/lib/constants/plans'
+import { PAID_PLANS_ENABLED, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constants/plans'
 import { safeInternalRedirect } from '@/lib/auth/redirects'
 import { clientIp, rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/security/rate-limit'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
@@ -74,9 +74,11 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
 
   // 1. Cria a escola. 'solo_free' não passa por checkout (é grátis desde já,
   //    diferente de solo/solo_pro, que nascem 'free' e só viram o plano pago
-  //    depois do pagamento aprovado — ver passo 5).
+  //    depois do pagamento aprovado — ver passo 5). Com a venda fechada não há
+  //    pagamento a esperar: quem escolheu um plano Solo já nasce 'solo_free'.
   const intendedPlan = String(formData.get('plan') || '')
-  const initialPlanType = intendedPlan === 'solo_free' ? 'solo_free' : 'free'
+  const startsSoloFree = intendedPlan === 'solo_free' || (!PAID_PLANS_ENABLED && isSoloPlanId(intendedPlan))
+  const initialPlanType = startsSoloFree ? 'solo_free' : 'free'
   const { data: school, error: schoolError } = await admin
     .from('schools')
     .insert({ name: schoolName, slug: slugify(schoolName), plan_type: initialPlanType, student_limit: 5 })
@@ -132,7 +134,7 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   //      admin já nasce também como professor (linha em public.teachers), sem
   //      precisar do toggle manual em /profile. Se o vínculo falhar, desfaz a
   //      criação inteira para não entregar uma conta Solo incompleta.
-  if (intendedPlan === 'solo_free' || intendedPlan === 'solo' || intendedPlan === 'solo_pro') {
+  if (isSoloPlanId(intendedPlan)) {
     const { error: teacherError } = await admin
       .from('teachers')
       .insert({ user_id: created.user.id, school_id: schoolId, status: 'active' })
@@ -153,7 +155,7 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   // Veio da landing escolhendo um plano pago → dispara o checkout da assinatura
   // (já logado) e manda direto pro pagamento no MP. Se falhar, cai no /upgrade.
   // (solo_free não é "sellable" — já nasceu pronto no passo 1, sem checkout.)
-  if (SELLABLE_PLANS.includes(intendedPlan as (typeof SELLABLE_PLANS)[number])) {
+  if (PAID_PLANS_ENABLED && SELLABLE_PLANS.includes(intendedPlan as (typeof SELLABLE_PLANS)[number])) {
     const checkout = await subscriptionCheckout(intendedPlan)
     redirect(checkout.ok && checkout.url ? checkout.url : `/upgrade?plan=${intendedPlan}`)
   }

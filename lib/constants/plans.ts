@@ -117,6 +117,17 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
 // Planos vendáveis por auto-serviço (na ordem exibida).
 export const SELLABLE_PLANS: SchoolPlanType[] = ['professional', 'premium', 'solo', 'solo_pro']
 
+// Venda dos planos pagos: fechada no lançamento (decisão de 04/12/2026). As
+// telas avisam que abrem depois, o cadastro cria conta gratuita e as actions de
+// cobrança recusam. Para abrir, troque para true.
+export const PAID_PLANS_ENABLED: boolean = false
+export const PAID_PLANS_SOON_MESSAGE = 'Os planos pagos abrem em breve.'
+
+// Planos do professor autônomo (pagos ou não).
+export function isSoloPlanId(planType: string | null | undefined): boolean {
+  return planType === 'solo_free' || planType === 'solo' || planType === 'solo_pro'
+}
+
 // Preço efetivo: override negociado da escola (monthly_price>0) tem prioridade
 // sobre o preço de tabela do plano.
 export function planPrice(planType: string, schoolMonthlyPrice?: number | null): number {

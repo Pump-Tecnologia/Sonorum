@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from '@/lib/auth/session'
 import { randomUUID } from 'node:crypto'
-import { SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
+import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE, SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
 import { appBaseUrl, getPaymentProvider } from '@/lib/payments'
 import { createAdminClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
@@ -20,6 +20,7 @@ function addOneMonth(ymd: string): string {
 async function resolvePlan(planTypeRaw: string) {
   const me = await getCurrentUser()
   if (me?.role !== 'admin' || !me.schoolId) return { error: 'Acesso negado.' as const }
+  if (!PAID_PLANS_ENABLED) return { error: PAID_PLANS_SOON_MESSAGE }
   if (!SELLABLE_PLANS.includes(planTypeRaw as (typeof SELLABLE_PLANS)[number])) {
     return { error: 'Plano inválido.' as const }
   }
