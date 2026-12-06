@@ -40,9 +40,11 @@
 .price small { margin-left: 4px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--sn-text-muted); }
 .planLines { display: flex; flex-direction: column; gap: 10px; margin: 0 0 auto; padding: 0; list-style: none; font-size: 15px; }
 .planLines li { display: flex; align-items: center; gap: 10px; }
-.plan form, .plan form button { width: 100%; }
+.plan form, .plan form button, .plan .soonButton { width: 100%; }
+.soon { max-width: 904px; margin: 0 8px 20px; padding: 14px 20px; border-radius: var(--sn-radius-lg); background: var(--sn-warning-soft); color: var(--sn-warning); box-shadow: inset 0 0 0 1px #8a5a1026; font-family: var(--sn-font); font-size: 14px; font-weight: 600; }
 @media (max-width: 640px) {
   .plans { padding: 0 4px; }
+  .soon { margin: 0 4px 12px; }
   .plan { padding: 20px; border-radius: var(--sn-radius-lg); }
   .price { font-size: 38px; }
 }
