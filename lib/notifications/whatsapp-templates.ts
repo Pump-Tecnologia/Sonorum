@@ -1,3 +1,4 @@
+import { formatBRL } from '@/lib/format'
 import type { NotificationEvent, NotificationPayload } from '@/lib/notifications/types'
 
 // Catálogo dos templates aprovados na Meta (Cloud API). Mensagem proativa fora
@@ -16,7 +17,8 @@ export interface WhatsAppTemplate {
 }
 
 const str = (x: unknown, fallback = ''): string => (x === null || x === undefined ? fallback : String(x))
-const money = (x: unknown): string => `R$ ${Number(x ?? 0).toFixed(2).replace('.', ',')}`
+// Mesmo formato das telas: "R$ 1.250,00".
+const money = (x: unknown): string => formatBRL(Number(x ?? 0))
 const who = (p: NotificationPayload) => str(p.recipientName ?? p.studentName, 'aluno(a)')
 
 // Só os eventos que terão template aprovado. Eventos ausentes caem no wa.me
@@ -25,19 +27,19 @@ export const WHATSAPP_TEMPLATES: Partial<Record<NotificationEvent, WhatsAppTempl
   'charge.created': {
     name: 'cobranca_nova',
     language: 'pt_BR',
-    // {{1}} aluno · {{2}} escola · {{3}} valor · {{4}} vencimento · {{5}} link PIX
+    // {{1}} aluno · {{2}} escola · {{3}} valor · {{4}} vencimento · {{5}} link do Pix
     variables: (p) => [who(p), str(p.schoolName, 'sua escola'), money(p.amount), str(p.dueDate), str(p.payUrl)],
   },
   'charge.due_soon': {
     name: 'cobranca_lembrete',
     language: 'pt_BR',
-    // {{1}} aluno · {{2}} dias · {{3}} valor · {{4}} vencimento · {{5}} link PIX
+    // {{1}} aluno · {{2}} dias · {{3}} valor · {{4}} vencimento · {{5}} link do Pix
     variables: (p) => [who(p), str(p.daysLeft), money(p.amount), str(p.dueDate), str(p.payUrl)],
   },
   'charge.overdue': {
     name: 'cobranca_vencida',
     language: 'pt_BR',
-    // {{1}} aluno · {{2}} escola · {{3}} valor · {{4}} vencimento · {{5}} link PIX
+    // {{1}} aluno · {{2}} escola · {{3}} valor · {{4}} vencimento · {{5}} link do Pix
     variables: (p) => [who(p), str(p.schoolName, 'sua escola'), money(p.amount), str(p.dueDate), str(p.payUrl)],
   },
   'charge.paid': {

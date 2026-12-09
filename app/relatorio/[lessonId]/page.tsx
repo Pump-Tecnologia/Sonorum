@@ -17,7 +17,7 @@ type Report = Record<string, number | string | null>
 
 // Página pública (sem login) do relatório de aula — formatada e baixável (PDF).
 // Lê com service-role; expõe só o que o aluno já pode ver (notas, música, BPM,
-// observações visíveis). O id da aula é um UUID não adivinhável.
+// recado do professor). O id da aula é um UUID não adivinhável.
 export default async function ReportPage({ params }: { params: Promise<{ lessonId: string }> }) {
   const { lessonId } = await params
   const admin = await createAdminClient()
@@ -102,7 +102,7 @@ export default async function ReportPage({ params }: { params: Promise<{ lessonI
           )}
           {lesson.notes && (
             <div className={`${styles.tile} ${styles.tileWide}`}>
-              <p className={styles.label}>Observações</p>
+              <p className={styles.label}>Recado do professor</p>
               <p className={styles.notes}>{lesson.notes}</p>
             </div>
           )}

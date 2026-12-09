@@ -57,7 +57,7 @@ export function ChargeCreator({ students, defaultDue }: { students: StudentPlanO
       }}
       className={styles.creator}
     >
-      {state.ok && <p className={styles.ok} role="status">Cobrança criada. Ela já aparece na lista do mês.</p>}
+      {state.ok && <p className={styles.ok} role="status">{state.message ?? 'Cobrança criada.'}</p>}
       {state.error && <p className={styles.warn} role="alert">{state.error}</p>}
 
       <Field label="Aluno" htmlFor="studentId" error={fe.studentId}>

@@ -109,7 +109,7 @@ export default async function StudentDetailPage({
             label="Enviar relatório"
             className={dsStyles.heroSoftButton}
           />
-          <InfoButton label="Sobre o relatório" align="end">Envia ao aluno o resumo de aulas, frequência e metas por e-mail e WhatsApp.</InfoButton>
+          <InfoButton label="Sobre o relatório" align="end">Envia ao aluno o resumo do mês com aulas, frequência e metas. Vai por e-mail se ele ligou os avisos por e-mail, e pelo WhatsApp se tem telefone cadastrado.</InfoButton>
           <LinkButton href={`/admin/students/${student.id}/edit`}>Editar dados</LinkButton>
           <MoreMenu label={`Mais ações para ${student.name}`}>
             <ResetPasswordButton userId={student.id} userName={student.name} className={dsStyles.menuItem} />

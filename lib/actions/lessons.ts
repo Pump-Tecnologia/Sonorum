@@ -7,9 +7,12 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { removeLessonFromCalendars, syncLessonToCalendars } from '@/lib/calendar/sync'
 import { notify } from '@/lib/notifications/notify'
+import { LESSON_STATUS } from '@/lib/constants/lessons'
 import { RECURRENCE_PRESETS, presetWeeks } from '@/lib/constants/recurrence'
 import { CATEGORIES, CONTENT_TYPES } from '@/lib/constants/resources'
+import { lessonWhenText } from '@/lib/format'
 import { isActiveTeacherOfSchool } from '@/lib/queries/teachers'
+import { recurringWhenText, seriesWhenText, weeklySlotText } from '@/lib/schedule/lesson-text'
 import { addDaysToBRDate, dateInBR, diffInBRDays, localBrToServerISO, timeInBR } from '@/lib/timezone'
 
 export type LessonActionState = {
@@ -165,39 +168,89 @@ export async function createLesson(
   // Espelha nas agendas externas dos participantes conectados (no-op sem Google).
   await Promise.all((inserted ?? []).map((l) => syncLessonToCalendars(l.id).catch(() => {})))
 
-  // Notifica só a 1ª ocorrência (recorrência manda só um aviso geral).
-  const firstStart = new Date(occurrences[0][0])
+  // Um aviso só: a 1ª aula e, se ela se repete, por quanto tempo.
+  const repeatLabel = weeksExtra > 0 ? RECURRENCE_PRESETS[d.recurrence].label : null
   await notify('lesson.scheduled', d.studentId, {
     title: d.title,
-    when: firstStart.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    when: recurringWhenText(occurrences[0][0], repeatLabel),
   }, { schoolId: me.schoolId })
 
   revalidatePath('/schedule')
   return { ok: true }
 }
 
-// Atualiza status / notas / notas privadas
-export async function updateLesson(formData: FormData) {
+const CANCEL_ERROR = 'Não foi possível cancelar a aula. Tente de novo.'
+
+// Caminho único para cancelar uma aula (botão da agenda e status manual): só
+// aula agendada; tira das agendas externas e avisa o aluno depois de gravar.
+async function cancelScheduledLesson(supabase: DbClient, schoolId: string, lessonId: string): Promise<LessonActionState> {
+  const { data: lesson, error: readError } = await supabase
+    .from('lessons')
+    .select('student_id, start_datetime, status')
+    .eq('id', lessonId)
+    .eq('school_id', schoolId)
+    .maybeSingle()
+  if (readError) return { ok: false, error: CANCEL_ERROR }
+  if (!lesson) return { ok: false, error: 'Aula não encontrada.' }
+  if (lesson.status !== 'scheduled') return { ok: false, error: 'Só dá para cancelar uma aula agendada.' }
+
+  const { data: canceled, error } = await supabase
+    .from('lessons')
+    .update({ status: 'canceled' })
+    .eq('id', lessonId)
+    .eq('school_id', schoolId)
+    .eq('status', 'scheduled')
+    .select('id')
+  if (error || !canceled?.length) return { ok: false, error: CANCEL_ERROR }
+
+  await removeLessonFromCalendars(lessonId).catch(() => {})
+  await notify('lesson.canceled', lesson.student_id, {
+    when: lessonWhenText(lesson.start_datetime),
+  }, { schoolId, relatedId: lessonId })
+  return { ok: true }
+}
+
+const isLessonStatus = (value: string): boolean => Object.keys(LESSON_STATUS).includes(value)
+
+// Atualiza status / recado / objetivos / notas privadas.
+export async function updateLesson(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
+  if (!lessonId) return { ok: false, error: 'Aula inválida.' }
+
+  const status = formData.has('status') ? String(formData.get('status')) : null
+  if (status !== null && !isLessonStatus(status)) return { ok: false, error: 'Escolha um status da lista.' }
+
   const supabase = await createClient()
 
-  type LessonUpdate = {
-    status?: string
-    notes?: string | null
-    goals?: string | null
-    private_notes?: string | null
+  // "Cancelada" no status manual tem o mesmo efeito do botão Cancelar aula.
+  if (status === 'canceled') {
+    const { data: current, error: readError } = await supabase
+      .from('lessons')
+      .select('status')
+      .eq('id', lessonId)
+      .eq('school_id', me.schoolId)
+      .maybeSingle()
+    if (readError) return { ok: false, error: CANCEL_ERROR }
+    if (!current) return { ok: false, error: 'Aula não encontrada.' }
+    if (current.status !== 'canceled') {
+      const canceled = await cancelScheduledLesson(supabase, me.schoolId, lessonId)
+      if (!canceled.ok) return canceled
+    }
   }
-  const updates: LessonUpdate = {}
-  if (formData.has('status')) updates.status = String(formData.get('status'))
-  if (formData.has('notes')) updates.notes = String(formData.get('notes')) || null
-  if (formData.has('goals')) updates.goals = String(formData.get('goals')) || null
-  if (formData.has('private_notes')) updates.private_notes = String(formData.get('private_notes')) || null
+
+  const updates = {
+    ...(status && status !== 'canceled' ? { status } : {}),
+    ...(formData.has('notes') ? { notes: String(formData.get('notes')) || null } : {}),
+    ...(formData.has('goals') ? { goals: String(formData.get('goals')) || null } : {}),
+    ...(formData.has('private_notes') ? { private_notes: String(formData.get('private_notes')) || null } : {}),
+  }
 
   if (Object.keys(updates).length > 0) {
-    await supabase.from('lessons').update(updates).eq('id', lessonId).eq('school_id', me.schoolId)
+    const { error } = await supabase.from('lessons').update(updates).eq('id', lessonId).eq('school_id', me.schoolId)
+    if (error) return { ok: false, error: 'Não foi possível salvar. Tente de novo.' }
   }
 
   // Relatório de desempenho
@@ -213,13 +266,46 @@ export async function updateLesson(formData: FormData) {
       initial_bpm: formData.get('initial_bpm') ? Number(formData.get('initial_bpm')) : null,
       reached_bpm: formData.get('reached_bpm') ? Number(formData.get('reached_bpm')) : null,
     }
-    await supabase
+    const { error } = await supabase
       .from('lesson_reports')
       .upsert(report, { onConflict: 'lesson_id' })
+    if (error) return { ok: false, error: 'Não foi possível salvar o relatório.' }
   }
 
   revalidatePath('/schedule')
   revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
+}
+
+const SCHEDULE_ERROR = 'Não foi possível atualizar a aula.'
+
+type MovedLesson = { id: string; status: string; oldStart: string; newStart: string }
+
+// Um aviso só ao aluno, mesmo quando "esta e as próximas" muda várias aulas.
+// Avisa se a aula estava agendada, mudou de horário e ainda vai acontecer.
+async function notifyRescheduled(
+  supabase: DbClient,
+  schoolId: string,
+  lesson: { student_id: string; title: string },
+  moved: MovedLesson[],
+  roomId: string | null,
+): Promise<void> {
+  const scheduled = moved.filter((m) => m.status === 'scheduled')
+  const first = scheduled[0]
+  if (!first) return
+  const newStartMs = new Date(first.newStart).getTime()
+  if (newStartMs === new Date(first.oldStart).getTime() || newStartMs <= Date.now()) return
+
+  const isSeries = scheduled.length > 1
+  const { data: room } = roomId
+    ? await supabase.from('rooms').select('name').eq('id', roomId).eq('school_id', schoolId).maybeSingle()
+    : { data: null }
+  await notify('lesson.rescheduled', lesson.student_id, {
+    title: lesson.title,
+    oldWhen: isSeries ? weeklySlotText(first.oldStart) : lessonWhenText(first.oldStart),
+    when: isSeries ? seriesWhenText(first.newStart) : lessonWhenText(first.newStart),
+    room: room?.name ?? null,
+  }, { schoolId, relatedId: first.id })
 }
 
 // Edita horário/sala/professor de uma aula existente (planner).
@@ -257,12 +343,13 @@ export async function updateLessonSchedule(
   const supabase = await createClient()
   // Lê o estado atual da aula p/ preencher campos faltantes (necessário p/
   // validar conflito de sala mesmo quando só o horário muda, e vice-versa).
-  const { data: lesson } = await supabase
+  const { data: lesson, error: readError } = await supabase
     .from('lessons')
-    .select('start_datetime, end_datetime, room_id, teacher_id, school_id, series_id')
+    .select('start_datetime, end_datetime, room_id, teacher_id, school_id, series_id, status, student_id, title')
     .eq('id', d.lessonId)
     .eq('school_id', me.schoolId)
     .maybeSingle()
+  if (readError) return { ok: false, error: SCHEDULE_ERROR }
   if (!lesson) return { ok: false, error: 'Aula não encontrada.' }
 
   type LessonUpdate = {
@@ -309,6 +396,9 @@ export async function updateLessonSchedule(
 
   if (Object.keys(update).length === 0) return { ok: true }
 
+  // Aulas gravadas com o horário antigo e o novo, para o aviso ao aluno.
+  let moved: MovedLesson[]
+
   // "Esta aula e as próximas", como no Google Agenda: cada aula seguinte da
   // série anda o mesmo número de dias que esta e passa a ter o horário e a
   // duração novos. Não usa a diferença de horário desta aula, que pode já ter
@@ -326,17 +416,26 @@ export async function updateLessonSchedule(
       return { start: start.toISOString(), end: new Date(start.getTime() + durationMs).toISOString() }
     }
 
-    const { data: siblings } = await supabase
+    // Das seguintes, só as ainda agendadas: realizada, falta e em andamento
+    // ficam como estão. A aula aberta muda como em "Só esta aula".
+    const { data: siblings, error: siblingsError } = await supabase
       .from('lessons')
-      .select('id, start_datetime, end_datetime, room_id')
+      .select('id, start_datetime, end_datetime, status')
       .eq('series_id', lesson.series_id)
       .eq('school_id', me.schoolId)
+      .eq('status', 'scheduled')
       .gte('start_datetime', lesson.start_datetime)
-      .neq('status', 'canceled')
+      .neq('id', d.lessonId)
+      .order('start_datetime')
+    if (siblingsError) return { ok: false, error: SCHEDULE_ERROR }
+    const targets = [
+      { id: d.lessonId, start_datetime: lesson.start_datetime, end_datetime: lesson.end_datetime, status: lesson.status },
+      ...(siblings ?? []),
+    ]
 
     // Pré-checa conflito de sala em todas as futuras (com horário novo).
     if (nextRoom) {
-      for (const s of siblings ?? []) {
+      for (const s of targets) {
         const { start: newStart, end: newEnd } = shifted(s)
         if (await roomHasConflict(supabase, nextRoom, newStart, newEnd, s.id)) {
           const when = new Date(newStart).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
@@ -345,132 +444,152 @@ export async function updateLessonSchedule(
       }
     }
 
-    // Aplica em cada sibling (não dá pra fazer um único UPDATE pq cada um
-    // tem horário próprio + delta). Lote de UPDATEs.
-    for (const s of siblings ?? []) {
-      const sibUpdate: LessonUpdate = { ...update }
-      if (timeChanged) {
-        const { start, end } = shifted(s)
-        sibUpdate.start_datetime = start
-        sibUpdate.end_datetime = end
+    // Aplica em cada aula (não dá pra fazer um único UPDATE pq cada uma
+    // tem horário próprio + delta). Para na primeira falha.
+    const applied: MovedLesson[] = []
+    let failed = false
+    for (const s of targets) {
+      const next = shifted(s)
+      const sibUpdate: LessonUpdate = timeChanged ? { ...update, start_datetime: next.start, end_datetime: next.end } : update
+      const { error } = await supabase.from('lessons').update(sibUpdate).eq('id', s.id).eq('school_id', me.schoolId)
+      if (error) {
+        failed = true
+        break
       }
-      await supabase.from('lessons').update(sibUpdate).eq('id', s.id).eq('school_id', me.schoolId)
+      applied.push({ id: s.id, status: s.status, oldStart: s.start_datetime, newStart: next.start })
     }
-    // Reflete o novo horário/sala/professor de TODAS as aulas mudadas nas
-    // agendas externas (no-op sem Google).
-    await Promise.all((siblings ?? []).map((s) => syncLessonToCalendars(s.id).catch(() => {})))
+    // Reflete o novo horário/sala/professor das aulas mudadas nas agendas
+    // externas (no-op sem Google).
+    await Promise.all(applied.map((s) => syncLessonToCalendars(s.id).catch(() => {})))
+    if (failed) {
+      revalidatePath(`/lessons/${d.lessonId}/planner`)
+      revalidatePath('/schedule')
+      return { ok: false, error: 'Não foi possível remarcar todas as aulas. Confira a agenda e tente de novo.' }
+    }
+    moved = applied
   } else {
     const { error } = await supabase.from('lessons').update(update).eq('id', d.lessonId).eq('school_id', me.schoolId)
-    if (error) return { ok: false, error: 'Não foi possível atualizar a aula.' }
+    if (error) return { ok: false, error: SCHEDULE_ERROR }
     // Reflete o novo horário/sala/professor nas agendas externas (no-op sem Google).
     await syncLessonToCalendars(d.lessonId).catch(() => {})
+    moved = [{ id: d.lessonId, status: lesson.status, oldStart: lesson.start_datetime, newStart: nextStart }]
   }
+
+  await notifyRescheduled(supabase, me.schoolId, lesson, moved, nextRoom)
 
   revalidatePath(`/lessons/${d.lessonId}/planner`)
   revalidatePath('/schedule')
   return { ok: true }
 }
 
-// Cancela todas as aulas FUTURAS de uma série a partir desta (incluída).
-export async function cancelLessonSeries(formData: FormData) {
+const SERIES_CANCEL_ERROR = 'Não foi possível cancelar a série. Tente de novo.'
+
+// Cancela as próximas aulas agendadas de uma série, a partir desta (incluída)
+// e nunca antes de agora: realizadas, faltas e aulas que já passaram ficam.
+export async function cancelLessonSeries(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
   const lessonId = String(formData.get('lessonId') ?? '')
-  if (!lessonId) return
+  if (!lessonId) return { ok: false, error: 'Aula inválida.' }
 
   const supabase = await createClient()
-  const { data: lesson } = await supabase
+  const { data: lesson, error: readError } = await supabase
     .from('lessons')
-    .select('series_id, start_datetime')
+    .select('series_id, start_datetime, student_id')
     .eq('id', lessonId)
     .eq('school_id', me.schoolId)
     .maybeSingle()
-  if (!lesson?.series_id) return
+  if (readError) return { ok: false, error: SERIES_CANCEL_ERROR }
+  if (!lesson?.series_id) return { ok: false, error: 'Aula não encontrada.' }
 
-  const { data: canceled } = await supabase
+  const now = new Date().toISOString()
+  const from = new Date(lesson.start_datetime) > new Date(now) ? lesson.start_datetime : now
+  const { data: canceled, error } = await supabase
     .from('lessons')
     .update({ status: 'canceled' })
     .eq('series_id', lesson.series_id)
     .eq('school_id', me.schoolId)
-    .gte('start_datetime', lesson.start_datetime)
-    .neq('status', 'canceled')
-    .select('id')
+    .eq('status', 'scheduled')
+    .gte('start_datetime', from)
+    .select('id, start_datetime')
+  if (error) return { ok: false, error: SERIES_CANCEL_ERROR }
+  const rows = canceled ?? []
+  if (rows.length === 0) return { ok: false, error: 'Esta série não tem mais aulas agendadas para cancelar.' }
 
   // Tira as aulas canceladas das agendas externas (no-op sem Google).
-  await Promise.all((canceled ?? []).map((l) => removeLessonFromCalendars(l.id).catch(() => {})))
+  await Promise.all(rows.map((l) => removeLessonFromCalendars(l.id).catch(() => {})))
+
+  // Um aviso só para a série, com a data da primeira aula cancelada.
+  const firstStart = rows.map((l) => l.start_datetime).sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0]
+  await notify('lesson.canceled', lesson.student_id, {
+    when: rows.length > 1 ? seriesWhenText(firstStart) : lessonWhenText(firstStart),
+  }, { schoolId: me.schoolId, relatedId: lessonId })
 
   revalidatePath('/schedule')
   revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
 }
 
-export async function cancelLesson(formData: FormData) {
+export async function cancelLesson(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
   const lessonId = String(formData.get('lessonId') ?? '')
+  if (!lessonId) return { ok: false, error: 'Aula inválida.' }
+
   const supabase = await createClient()
-
-  // Lê antes do update p/ ter dados pro template (escopo da escola).
-  const { data: lesson } = await supabase
-    .from('lessons')
-    .select('student_id, start_datetime')
-    .eq('id', lessonId)
-    .eq('school_id', me.schoolId)
-    .maybeSingle()
-  if (!lesson) return
-
-  await supabase.from('lessons').update({ status: 'canceled' }).eq('id', lessonId).eq('school_id', me.schoolId)
-  await removeLessonFromCalendars(lessonId).catch(() => {})
-
-  if (lesson) {
-    await notify('lesson.canceled', lesson.student_id, {
-      when: new Date(lesson.start_datetime).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
-    }, { schoolId: me.schoolId, relatedId: lessonId })
-  }
+  const result = await cancelScheduledLesson(supabase, me.schoolId, lessonId)
+  if (!result.ok) return result
 
   revalidatePath('/schedule')
+  revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
 }
 
 // Registro de presença na hora da aula — botões rápidos do planner.
 // 'completed' = presente, 'late' = atrasado (conta como presença), 'missed' = faltou.
 const ATTENDANCE_STATUSES = ['completed', 'late', 'missed'] as const
 
-export async function markAttendance(formData: FormData) {
+export async function markAttendance(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
   const status = String(formData.get('status') ?? '')
   const isValid = (ATTENDANCE_STATUSES as readonly string[]).includes(status)
-  if (!lessonId || !isValid) return
+  if (!lessonId || !isValid) return { ok: false, error: 'Escolha como a aula terminou.' }
 
   const supabase = await createClient()
-  await supabase.from('lessons').update({ status }).eq('id', lessonId).eq('school_id', me.schoolId)
+  const { error } = await supabase.from('lessons').update({ status }).eq('id', lessonId).eq('school_id', me.schoolId)
+  if (error) return { ok: false, error: 'Não foi possível registrar a presença. Tente de novo.' }
 
   revalidatePath('/schedule')
   revalidatePath('/teacher')
   revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
 }
 
 // Inicia a aula: scheduled → in_progress (estado "Em andamento"). Só avança a
 // partir de agendada; idempotente para in_progress.
-export async function startLesson(formData: FormData) {
+export async function startLesson(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
-  if (!lessonId) return
+  if (!lessonId) return { ok: false, error: 'Aula inválida.' }
 
   const supabase = await createClient()
-  await supabase
+  const { error } = await supabase
     .from('lessons')
     .update({ status: 'in_progress' })
     .eq('id', lessonId)
     .eq('school_id', me.schoolId)
     .in('status', ['scheduled', 'in_progress'])
+  if (error) return { ok: false, error: 'Não foi possível iniciar a aula. Tente de novo.' }
 
   revalidatePath('/schedule')
   revalidatePath('/teacher')
   revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
 }
 
 // ── Lesson Plan ──────────────────────────────────────────────────────────────
@@ -535,58 +654,66 @@ export async function saveLessonPlan(
 }
 
 // ── Anexar / desanexar recursos pedagógicos à aula ───────────────────────────
-export async function attachResource(formData: FormData) {
+const ATTACH_ERROR = 'Não foi possível anexar o recurso. Tente de novo.'
+const DETACH_ERROR = 'Não foi possível tirar o recurso da aula. Tente de novo.'
+
+export async function attachResource(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
   const resourceId = String(formData.get('resourceId') ?? '')
   const section = String(formData.get('section') ?? 'general')
 
-  if (!lessonId || !resourceId) return
+  if (!lessonId || !resourceId) return { ok: false, error: ATTACH_ERROR }
 
   const supabase = await createClient()
 
   // A aula tem que ser da escola do staff (defense-in-depth além do RLS).
-  const { data: ownedLesson } = await supabase
+  const { data: ownedLesson, error: lessonError } = await supabase
     .from('lessons')
     .select('id')
     .eq('id', lessonId)
     .eq('school_id', me.schoolId)
     .maybeSingle()
-  if (!ownedLesson) return
+  if (lessonError) return { ok: false, error: ATTACH_ERROR }
+  if (!ownedLesson) return { ok: false, error: 'Aula não encontrada.' }
 
   // Evita duplicata (lesson + resource + section)
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from('lesson_pedagogical_resource')
     .select('id')
     .eq('lesson_id', lessonId)
     .eq('pedagogical_resource_id', resourceId)
     .eq('section', section)
     .maybeSingle()
+  if (existingError) return { ok: false, error: ATTACH_ERROR }
+  if (existing) return { ok: true }
 
-  if (existing) return
-
-  await supabase.from('lesson_pedagogical_resource').insert({
+  const { error } = await supabase.from('lesson_pedagogical_resource').insert({
     lesson_id: lessonId,
     pedagogical_resource_id: resourceId,
     section,
   })
+  if (error) return { ok: false, error: ATTACH_ERROR }
   revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
 }
 
-export async function detachResource(formData: FormData) {
+export async function detachResource(formData: FormData): Promise<LessonActionState> {
   const me = await getCurrentUser()
-  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return
+  if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const pivotId = String(formData.get('pivotId') ?? '')
   const lessonId = String(formData.get('lessonId') ?? '')
 
-  if (!pivotId) return
+  if (!pivotId) return { ok: false, error: DETACH_ERROR }
 
   const supabase = await createClient()
-  await supabase.from('lesson_pedagogical_resource').delete().eq('id', pivotId)
+  const { error } = await supabase.from('lesson_pedagogical_resource').delete().eq('id', pivotId)
+  if (error) return { ok: false, error: DETACH_ERROR }
   revalidatePath(`/lessons/${lessonId}/planner`)
+  return { ok: true }
 }
 
 // Cria um recurso pedagógico LEVE direto da aula e já anexa na seção escolhida.

@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache'
 
 import { getCurrentUser } from '@/lib/auth/session'
-import { notify } from '@/lib/notifications/notify'
+import { lessonWhenText } from '@/lib/format'
+import { deliveryFeedback } from '@/lib/notifications/delivery-feedback'
+import { notify, type NotifyResult } from '@/lib/notifications/notify'
 import type { NotificationEvent } from '@/lib/notifications/types'
 import { getStudentProgress } from '@/lib/data/progress'
 import { appBaseUrl } from '@/lib/payments'
@@ -14,11 +16,20 @@ import { brYearMonth } from '@/lib/timezone'
 export type NotifyActionState = {
   ok: boolean
   error?: string
+  // O que saiu e por qual canal ("Enviado por e-mail."). O WhatsApp aberto no navegador o botão conta.
+  message?: string
   // Links wa.me que o componente client deve abrir (target=_blank).
   whatsappLinks?: Array<{ to: string; name: string | null; url: string }>
   // Quantos envios automáticos saíram (e-mail + WhatsApp oficial). Zero quando o
   // aluno não tem e-mail de aviso ligado e a escola não tem WhatsApp oficial.
   delivered?: number
+}
+
+// Retorno do botão a partir do envio: enviado por qual canal ou, se nada saiu, por quê.
+function deliveryState(result: NotifyResult): NotifyActionState {
+  const base = { whatsappLinks: result.whatsapp.links, delivered: result.email.sent + result.whatsapp.sent }
+  const feedback = deliveryFeedback(result)
+  return feedback.ok ? { ok: true, message: feedback.message, ...base } : { ok: false, error: feedback.error, ...base }
 }
 
 async function requireStaff() {
@@ -73,7 +84,7 @@ export async function sendStudentReport(
     goalsTotal: progress.goals.total,
   }, { schoolId: me.schoolId })
 
-  return { ok: true, whatsappLinks: result.whatsapp.links }
+  return deliveryState(result)
 }
 
 // Manda lembrete/aviso de uma cobrança específica. O 'kind' decide o template.
@@ -116,7 +127,7 @@ export async function notifyCharge(
   }, { schoolId: me.schoolId, relatedId: chargeId })
 
   revalidatePath('/financial')
-  return { ok: true, whatsappLinks: result.whatsapp.links }
+  return deliveryState(result)
 }
 
 // Envia ao aluno o RELATÓRIO DA AULA (notas por habilidade, música, BPM,
@@ -140,11 +151,7 @@ export async function sendLessonReport(
 
   revalidatePath(`/lessons/${lessonId}/planner`)
   revalidatePath('/admin/reports')
-  return {
-    ok: true,
-    whatsappLinks: delivery.result.whatsapp.links,
-    delivered: delivery.result.email.sent + delivery.result.whatsapp.sent,
-  }
+  return deliveryState(delivery.result)
 }
 
 // Salva o relatório da aula E, em planos com Relatórios, já envia ao aluno —
@@ -190,8 +197,13 @@ export async function saveAndSendLessonReport(
   const { features } = await getPlanContext()
   if (!features.reports) return { ok: true }
 
-  // Reaproveita o envio (recarrega o relatório salvo + notifica).
-  return sendLessonReport(_prev, formData)
+  // Envia o relatório salvo. Ele já ficou salvo: faltar contato não vira erro aqui,
+  // o motivo vai no recado.
+  const delivery = await deliverLessonReport(lessonId, me.schoolId)
+  if (!delivery.ok) return delivery
+  revalidatePath('/admin/reports')
+  const sent = deliveryState(delivery.result)
+  return { ...sent, ok: true, error: undefined, message: sent.message ?? sent.error }
 }
 
 const LESSON_EVENTS = new Set<NotificationEvent>(['lesson.scheduled', 'lesson.tomorrow', 'lesson.canceled', 'lesson.rescheduled'])
@@ -217,7 +229,7 @@ export async function notifyLesson(
   if (!lesson || lesson.school_id !== me.schoolId) return { ok: false, error: 'Aula não encontrada.' }
 
   const start = new Date(lesson.start_datetime)
-  const when = start.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const when = lessonWhenText(start)
   const time = start.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
   const room = (lesson.room as { name: string } | null)?.name ?? null
   const teacherName = (lesson.teacher as { name: string } | null)?.name ?? null
@@ -231,5 +243,5 @@ export async function notifyLesson(
   }, { schoolId: me.schoolId, relatedId: lessonId })
 
   revalidatePath('/schedule')
-  return { ok: true, whatsappLinks: result.whatsapp.links }
+  return deliveryState(result)
 }

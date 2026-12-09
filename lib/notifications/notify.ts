@@ -18,9 +18,13 @@ interface Recipient {
 }
 
 export interface NotifyResult {
+  // Quantos destinatários o aviso tinha (aluno e/ou responsável, conforme a ficha).
+  recipients: number
   email: { sent: number; failed: number; skipped: number }
   // links = wa.me manual (clique humano). sent/failed = envio automático Cloud API.
   whatsapp: { links: Array<{ to: Recipient['label']; name: string | null; url: string }>; sent: number; failed: number; skipped: number }
+  // Por que um canal ficou de fora, por destinatário: e-mail de avisos desligado, sem e-mail, sem telefone.
+  reasons: { emailOff: number; noEmail: number; noPhone: number }
 }
 
 interface NotifyOptions {
@@ -115,8 +119,10 @@ export async function notify(
   const tpl = TEMPLATES[event]
   const channels = options.channels ?? DEFAULT_CHANNELS
   const result: NotifyResult = {
+    recipients: recipients.length,
     email: { sent: 0, failed: 0, skipped: 0 },
     whatsapp: { links: [], sent: 0, failed: 0, skipped: 0 },
+    reasons: { emailOff: 0, noEmail: 0, noPhone: 0 },
   }
 
   // Envio automático pelo WhatsApp oficial: só Premium + credenciais Cloud
@@ -149,9 +155,11 @@ export async function notify(
       if (!emailEnabled) {
         // E-mail é opt-in por aluno — não envia se a opção está desligada.
         result.email.skipped++
+        result.reasons.emailOff++
         logs.push({ school_id: schoolId, event, recipient_user_id: r.userId, recipient_phone: null, recipient_email: r.email, channel: 'email', status: 'skipped', payload: recipientPayload, related_id: options.relatedId ?? null, error: 'e-mail desativado pelo aluno', sent_at: null })
       } else if (!r.email) {
         result.email.skipped++
+        result.reasons.noEmail++
         logs.push({ school_id: schoolId, event, recipient_user_id: r.userId, recipient_phone: null, recipient_email: null, channel: 'email', status: 'skipped', payload: recipientPayload, related_id: options.relatedId ?? null, error: 'sem email', sent_at: null })
       } else {
         const { html, text } = tpl.email(recipientPayload)
@@ -172,6 +180,7 @@ export async function notify(
         // Premium + Cloud API: envia o template automaticamente (sem clique humano).
         if (!r.phone) {
           result.whatsapp.skipped++
+          result.reasons.noPhone++
           logs.push({ school_id: schoolId, event, recipient_user_id: r.userId, recipient_phone: null, recipient_email: null, channel: 'whatsapp', status: 'skipped', payload: recipientPayload, related_id: options.relatedId ?? null, error: 'sem telefone', sent_at: null })
         } else {
           const send = await whatsappProvider.sendTemplate({
@@ -193,6 +202,7 @@ export async function notify(
         const url = waLink(r.phone, msg)
         if (!url) {
           result.whatsapp.skipped++
+          result.reasons.noPhone++
           logs.push({ school_id: schoolId, event, recipient_user_id: r.userId, recipient_phone: null, recipient_email: null, channel: 'whatsapp', status: 'skipped', payload: recipientPayload, related_id: options.relatedId ?? null, error: 'sem telefone', sent_at: null })
         } else {
           result.whatsapp.links.push({ to: r.label, name: r.name, url })

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { notify } from '@/lib/notifications/notify'
+import { appBaseUrl } from '@/lib/payments'
 import { safeEqual } from '@/lib/security/compare'
 import { createAdminClient } from '@/lib/supabase/server'
 import { startOfTodayBR, startOfTomorrowBR } from '@/lib/timezone'
@@ -8,8 +9,9 @@ import { startOfTodayBR, startOfTomorrowBR } from '@/lib/timezone'
 // Endpoint de cron — chamado pelo Vercel Cron (ou cron-job.org) diariamente.
 // Protegido por bearer (CRON_SECRET). Roda 3 lembretes diários:
 //   - lesson.tomorrow   (aulas que começam nas próximas 24-48h)
-//   - charge.due_soon   (cobranças pendentes vencendo em 3 dias)
-//   - charge.overdue    (cobranças vencidas HOJE, primeiro dia de atraso)
+//   - charge.due_soon   (cobranças pendentes vencendo em 3 dias, de plano ou avulsas)
+//   - charge.overdue    (cobranças que atrasaram HOJE, primeiro dia de atraso)
+// As de cobrança levam o link de pagamento, como o "Lembrar" do Financeiro.
 //
 // Idempotente por dia: olha o log p/ não enviar a mesma coisa 2× no mesmo dia.
 
@@ -23,6 +25,33 @@ interface RemindersSummary {
   overdue: number
   skippedDuplicates: number
   errors: string[]
+}
+
+// Cobrança de plano (via matrícula) ou avulsa (aluno direto, sem matrícula).
+const CHARGE_SELECT = 'id, school_id, amount, due_date, student_id, description, enrollment:enrollments(student_id, plan:plans(name))'
+
+type ReminderCharge = {
+  id: string
+  school_id: string
+  amount: number
+  due_date: string
+  student_id: string | null
+  description: string | null
+  enrollment: unknown
+}
+
+// Aluno, nome da cobrança e link de pagamento, como no "Lembrar" do Financeiro.
+function chargeReminder(c: ReminderCharge) {
+  const enr = c.enrollment as { student_id: string; plan: { name: string } | null } | null
+  return {
+    studentId: c.student_id ?? enr?.student_id ?? null,
+    payload: {
+      amount: Number(c.amount),
+      dueDate: new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR'),
+      planName: enr?.plan?.name ?? c.description ?? null,
+      payUrl: `${appBaseUrl()}/pagar/${c.id}`,
+    },
+  }
 }
 
 async function alreadySent(
@@ -92,48 +121,39 @@ export async function GET(req: Request) {
     const in3ISO = in3.toISOString().slice(0, 10)
     const { data: charges } = await admin
       .from('charges')
-      .select('id, school_id, amount, due_date, enrollment:enrollments(student_id, plan:plans(name))')
+      .select(CHARGE_SELECT)
       .eq('status', 'pending')
       .eq('due_date', in3ISO)
-    for (const c of charges ?? []) {
+    for (const c of (charges ?? []) as ReminderCharge[]) {
       if (await alreadySent(admin, 'charge.due_soon', c.id, startOfToday.toISOString())) {
         summary.skippedDuplicates++
         continue
       }
-      const enr = c.enrollment as { student_id: string; plan: { name: string } | null } | null
-      if (!enr) continue
-      await notify('charge.due_soon', enr.student_id, {
-        amount: Number(c.amount),
-        dueDate: new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR'),
-        daysLeft: 3,
-        planName: enr.plan?.name ?? null,
-      }, { schoolId: c.school_id, relatedId: c.id })
+      const { studentId, payload } = chargeReminder(c)
+      if (!studentId) continue
+      await notify('charge.due_soon', studentId, { ...payload, daysLeft: 3 }, { schoolId: c.school_id, relatedId: c.id })
       summary.dueSoon++
     }
   } catch (err) {
     summary.errors.push(`due_soon: ${err instanceof Error ? err.message : 'err'}`)
   }
 
-  // ── 3. Cobranças vencidas HOJE ─────────────────────────────────────────────
+  // ── 3. Cobranças que atrasaram HOJE ────────────────────────────────────────────
   try {
     const yesterdayISO = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const { data: charges } = await admin
       .from('charges')
-      .select('id, school_id, amount, due_date, enrollment:enrollments(student_id, plan:plans(name))')
+      .select(CHARGE_SELECT)
       .eq('status', 'pending')
       .eq('due_date', yesterdayISO)
-    for (const c of charges ?? []) {
+    for (const c of (charges ?? []) as ReminderCharge[]) {
       if (await alreadySent(admin, 'charge.overdue', c.id, startOfToday.toISOString())) {
         summary.skippedDuplicates++
         continue
       }
-      const enr = c.enrollment as { student_id: string; plan: { name: string } | null } | null
-      if (!enr) continue
-      await notify('charge.overdue', enr.student_id, {
-        amount: Number(c.amount),
-        dueDate: new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR'),
-        planName: enr.plan?.name ?? null,
-      }, { schoolId: c.school_id, relatedId: c.id })
+      const { studentId, payload } = chargeReminder(c)
+      if (!studentId) continue
+      await notify('charge.overdue', studentId, payload, { schoolId: c.school_id, relatedId: c.id })
       summary.overdue++
     }
   } catch (err) {

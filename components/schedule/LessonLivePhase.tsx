@@ -1,51 +1,23 @@
-import { SubmitButton } from '@/components/ds/Button'
-import { ConfirmButton } from '@/components/ds/ConfirmButton'
-import { Select } from '@/components/ds/Field'
-import { IconArrowRight, IconChevronDown, IconPlay, IconRepeat } from '@/components/ds/icons'
+import { IconArrowRight, IconChevronDown, IconRepeat } from '@/components/ds/icons'
 import dsStyles from '@/components/ds/ds.module.css'
 import { StatusPill } from '@/components/ds/StatusPill'
-import { PlainSubmit } from '@/components/ds/PlainSubmit'
+import { AttendanceForm, CancelSeriesForm, ManualStatusForm, StartLessonForm } from '@/components/schedule/LessonLiveForms'
 import styles from '@/components/schedule/planner.module.css'
-import { cancelLessonSeries, markAttendance, startLesson, updateLesson } from '@/lib/actions/lessons'
 import { GENERAL_SECTION, type LessonBlueprint } from '@/lib/constants/lesson-blueprints'
-import { LESSON_STATUS, lessonStatus, type LessonStatus } from '@/lib/constants/lessons'
+import { lessonStatus } from '@/lib/constants/lessons'
 import type { PlanContent } from '@/lib/lesson-plan'
 import type { AttachedResource } from '@/components/schedule/LessonPlanEditor'
 
 const DONE_STATUSES: ReadonlyArray<string> = ['completed', 'late', 'missed']
 
-// Fim da aula em andamento: um botão por resultado de presença.
-const ATTENDANCE = [
-  { value: 'completed', label: 'Presente', className: styles.livePresent },
-  { value: 'late', label: 'Chegou atrasado', className: styles.liveLate },
-  { value: 'missed', label: 'Faltou', className: styles.liveMissed },
-] as const
-
 const SOFT_LINK = `${dsStyles.button} ${dsStyles.soft}`
-
-function Hidden({ lessonId, status }: { lessonId: string; status?: string }) {
-  return (
-    <>
-      <input type="hidden" name="lessonId" value={lessonId} />
-      {status && <input type="hidden" name="status" value={status} />}
-    </>
-  )
-}
 
 /** "Ajustar status" recolhido: corrige um registro feito errado. */
 function ManualStatus({ lessonId, status }: { lessonId: string; status: string }) {
   return (
     <details className={styles.manual}>
       <summary>Ajustar status <IconChevronDown /></summary>
-      <form action={updateLesson} className={styles.manualForm}>
-        <Hidden lessonId={lessonId} />
-        <Select name="status" defaultValue={status} aria-label="Status da aula">
-          {(Object.keys(LESSON_STATUS) as LessonStatus[]).map((value) => (
-            <option key={value} value={value}>{LESSON_STATUS[value].label}</option>
-          ))}
-        </Select>
-        <SubmitButton variant="soft" size="sm" pendingLabel="Salvando…">Salvar</SubmitButton>
-      </form>
+      <ManualStatusForm lessonId={lessonId} status={status} />
     </details>
   )
 }
@@ -59,14 +31,7 @@ export function LiveActionCard({ lessonId, status, awaitingAttendance, isLive }:
       <section className={styles.actionLive} aria-labelledby="live-action-title">
         <p className={styles.livePill}><span className={styles.pulse} aria-hidden="true" /> Aula em andamento</p>
         <h2 id="live-action-title" className={styles.actionTitle}>Como a aula terminou?</h2>
-        <div className={styles.actionButtons}>
-          {ATTENDANCE.map((b) => (
-            <form key={b.value} action={markAttendance}>
-              <Hidden lessonId={lessonId} status={b.value} />
-              <PlainSubmit className={`${styles.liveButton} ${b.className}`} pendingLabel="Registrando…">{b.label}</PlainSubmit>
-            </form>
-          ))}
-        </div>
+        <AttendanceForm lessonId={lessonId} />
         <ManualStatus lessonId={lessonId} status={status} />
       </section>
     )
@@ -93,16 +58,7 @@ export function LiveActionCard({ lessonId, status, awaitingAttendance, isLive }:
       <h2 id="live-action-title" className={styles.actionTitle}>
         {!awaitingAttendance ? 'Pronto para começar?' : isLive ? 'A aula já começou' : 'O horário da aula já passou'}
       </h2>
-      <div className={styles.actionButtons}>
-        <form action={startLesson}>
-          <Hidden lessonId={lessonId} />
-          <SubmitButton pendingLabel="Iniciando…"><IconPlay /> Iniciar aula</SubmitButton>
-        </form>
-        <form action={markAttendance}>
-          <Hidden lessonId={lessonId} status="missed" />
-          <SubmitButton variant="danger" pendingLabel="Registrando…">Aluno faltou</SubmitButton>
-        </form>
-      </div>
+      <StartLessonForm lessonId={lessonId} />
       <ManualStatus lessonId={lessonId} status={status} />
     </section>
   )
@@ -190,8 +146,16 @@ function PlanBlock({ label, children }: { label: string; children: React.ReactNo
   )
 }
 
+interface ScheduleDisclosureProps {
+  lessonId: string
+  inSeries: boolean
+  /** Só numa aula da série que ainda vai acontecer. */
+  canCancelSeries: boolean
+  children: React.ReactNode
+}
+
 /** "Horário e sala" recolhido, com o cancelamento da série quando houver. */
-export function ScheduleDisclosure({ lessonId, inSeries, children }: { lessonId: string; inSeries: boolean; children: React.ReactNode }) {
+export function ScheduleDisclosure({ lessonId, inSeries, canCancelSeries, children }: ScheduleDisclosureProps) {
   return (
     <details className={`${styles.panel} ${styles.disclosure}`}>
       <summary>
@@ -201,16 +165,9 @@ export function ScheduleDisclosure({ lessonId, inSeries, children }: { lessonId:
       </summary>
       <div className={styles.disclosureBody}>
         {children}
-        {inSeries && (
+        {inSeries && canCancelSeries && (
           <div className={styles.seriesFoot}>
-            <ConfirmButton
-              action={cancelLessonSeries}
-              hidden={{ lessonId }}
-              label="Cancelar a série"
-              question="Cancelar esta aula e todas as próximas?"
-              confirmLabel="Sim, cancelar"
-              pendingLabel="Cancelando…"
-            />
+            <CancelSeriesForm lessonId={lessonId} />
           </div>
         )}
       </div>

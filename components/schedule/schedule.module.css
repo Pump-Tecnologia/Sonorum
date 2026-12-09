@@ -204,10 +204,8 @@
 
 /* Lista */
 .calendar :global(.fc-list-day > th) { border: 0; }
-.calendar :global(.fc-list-day-cushion) { padding: 20px 12px 8px; background: transparent; text-align: left; }
-.calendar :global(.fc-list-day-text),
-.calendar :global(.fc-list-day-side-text) { font-size: 14px; font-weight: 600; color: var(--sn-ink); text-transform: capitalize; }
-.calendar :global(.fc-list-day-side-text) { font-weight: 400; color: var(--sn-text-muted); }
+/* O título do dia vem de renderDayHeader, já com só a primeira letra maiúscula. */
+.calendar :global(.fc-list-day-cushion) { padding: 20px 12px 8px; background: transparent; text-align: left; font-size: 14px; font-weight: 600; color: var(--sn-ink); }
 .calendar :global(.fc-list-event td) { padding: 6px 12px; border: 0; vertical-align: middle; }
 .calendar :global(.fc-list-event-graphic) { display: none; }
 .calendar :global(.fc-list-event-time) { width: 1%; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--sn-text-muted); white-space: nowrap; }

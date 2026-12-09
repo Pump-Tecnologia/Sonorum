@@ -7,7 +7,8 @@ import { formatBRL } from '@/lib/format'
 
 const STORAGE_KEY = 'sonorum.finance.hidden'
 const STORAGE_EVENT = 'sonorum:finance-visibility'
-let hiddenSnapshot = true
+// Última escolha por chave, para quando o navegador bloqueia o localStorage.
+const memory = new Map<string, boolean>()
 
 function subscribeVisibility(callback: () => void) {
   window.addEventListener('storage', callback)
@@ -18,17 +19,16 @@ function subscribeVisibility(callback: () => void) {
   }
 }
 
-function getVisibilitySnapshot() {
+function readHidden(storageKey: string, defaultHidden: boolean): boolean {
   try {
-    hiddenSnapshot = window.localStorage.getItem(STORAGE_KEY) !== 'false'
+    const saved = window.localStorage.getItem(storageKey)
+    const hidden = saved === null ? defaultHidden : saved !== 'false'
+    memory.set(storageKey, hidden)
+    return hidden
   } catch {
     // Mantém a última escolha em memória quando o navegador bloqueia storage.
+    return memory.get(storageKey) ?? defaultHidden
   }
-  return hiddenSnapshot
-}
-
-function getVisibilityServerSnapshot() {
-  return true
 }
 
 interface Ctx {
@@ -38,19 +38,29 @@ interface Ctx {
 
 const FinanceVisibilityContext = createContext<Ctx | null>(null)
 
+interface ProviderProps {
+  children: React.ReactNode
+  /** Como os valores começam. O painel da escola nasce oculto; o aluno vendo a própria mensalidade, não. */
+  defaultHidden?: boolean
+  /** Onde guardar a escolha. Um provider com outro padrão usa outra chave, para não misturar as escolhas. */
+  storageKey?: string
+}
+
 // Default OCULTO (padrão Nubank/banco). Persiste a escolha em localStorage para
-// preservar entre navegações. Provider vive no shell da área autenticada.
-export function FinanceVisibilityProvider({ children }: { children: React.ReactNode }) {
+// preservar entre navegações. O provider principal vive no shell da área
+// autenticada; uma tela pode envolver o próprio conteúdo com outro padrão.
+export function FinanceVisibilityProvider({ children, defaultHidden = true, storageKey = STORAGE_KEY }: ProviderProps) {
   const hidden = useSyncExternalStore(
     subscribeVisibility,
-    getVisibilitySnapshot,
-    getVisibilityServerSnapshot,
+    () => readHidden(storageKey, defaultHidden),
+    () => defaultHidden,
   )
 
   const toggle = () => {
-    hiddenSnapshot = !hidden
+    const next = !hidden
+    memory.set(storageKey, next)
     try {
-      window.localStorage.setItem(STORAGE_KEY, String(hiddenSnapshot))
+      window.localStorage.setItem(storageKey, String(next))
     } catch {
       // A escolha continua funcional durante a sessão mesmo sem persistência.
     }

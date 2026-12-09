@@ -9,10 +9,12 @@ import ptBrLocale from '@fullcalendar/core/locales/pt-br'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DatesSetArg, DateSelectArg, DayHeaderContentArg, EventClickArg, EventContentArg, EventDropArg, EventApi } from '@fullcalendar/core'
 
+import { brasiliaTimeZonePlugin, SCHEDULE_TIME_ZONE } from '@/components/schedule/brasiliaTimeZone'
 import { LessonDetailDialog, type SelectedLesson } from '@/components/schedule/LessonDetailDialog'
 import { NewLessonDialog, type Person } from '@/components/schedule/NewLessonDialog'
 import { ScheduleToolbar, type CalendarView } from '@/components/schedule/ScheduleToolbar'
 import styles from '@/components/schedule/schedule.module.css'
+import { capitalizeFirst } from '@/lib/schedule/lesson-text'
 
 // Abaixo desta largura a agenda abre na lista da semana: a grade do mês não cabe.
 const NARROW_QUERY = '(max-width: 640px)'
@@ -61,7 +63,7 @@ function renderEvent(arg: EventContentArg) {
   const tone = props.tone ?? 'outro'
   const status = props.status ?? 'scheduled'
   const start = arg.event.start
-    ? arg.event.start.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    ? arg.event.start.toLocaleTimeString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE, hour: '2-digit', minute: '2-digit' })
     : ''
 
   const instrument = firstInstrument(props.instrument)
@@ -101,16 +103,18 @@ function renderEvent(arg: EventContentArg) {
 
 // Cabeçalho do dia: no mês só o dia da semana; na semana e no dia, também o número.
 // O nome do dia vem de arg.text (dayHeaderFormat): no mês o FullCalendar passa
-// arg.date em UTC, e formatar no fuso local deslocava o rótulo em um dia.
+// arg.date em UTC, e formatar no fuso local deslocava o rótulo em um dia. O
+// número do dia sai no fuso da agenda, não no do navegador.
 function renderDayHeader(arg: DayHeaderContentArg) {
-  // A lista usa o mesmo gancho para o título de cada dia ("terça-feira, 3 de novembro").
-  if (arg.view.type.startsWith('list')) return arg.text
+  // A lista usa o mesmo gancho para o título de cada dia ("Terça-feira, 3 de novembro").
+  if (arg.view.type.startsWith('list')) return capitalizeFirst(arg.text)
   const weekday = arg.text.replace('.', '')
   if (arg.view.type === 'dayGridMonth') return <span className={styles.weekday}>{weekday}</span>
+  const dayNumber = arg.date.toLocaleDateString('pt-BR', { timeZone: SCHEDULE_TIME_ZONE, day: 'numeric' })
   return (
     <span className={styles.dayHead}>
       <span className={styles.weekday}>{weekday}</span>
-      <span className={styles.dayNumber} data-today={arg.isToday || undefined}>{arg.date.getDate()}</span>
+      <span className={styles.dayNumber} data-today={arg.isToday || undefined}>{dayNumber}</span>
     </span>
   )
 }
@@ -196,8 +200,10 @@ export function ScheduleCalendar({ students, teachers, rooms, role, userId }: Sc
         {loadingLessons && <p className={styles.loading} role="status">Carregando aulas…</p>}
         <FullCalendar
           ref={calendarRef}
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
+          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin, brasiliaTimeZonePlugin]}
           locale={ptBrLocale}
+          // Grade, clique e arrastar no horário de Brasília, como os formulários e os avisos.
+          timeZone={SCHEDULE_TIME_ZONE}
           initialView="dayGridMonth"
           headerToolbar={false}
           height="auto"

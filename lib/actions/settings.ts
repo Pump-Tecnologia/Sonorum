@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { getPlanContext } from '@/lib/auth/plan'
 import { SCHOOL_BRAND_COLOR_ENABLED } from '@/lib/constants/branding'
+import { normalizePixKey } from '@/lib/payments/pix'
 import { deleteSchoolLogo, uploadSchoolLogo } from '@/lib/storage/branding'
 
 const settingsSchema = z.object({
@@ -16,8 +17,8 @@ const settingsSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida (use #rrggbb)')
     .optional()
     .or(z.literal('')),
-  // Chave PIX da escola (recebedora) — disponível em TODOS os planos.
-  pixKey: z.string().max(77, 'Chave PIX muito longa').optional().or(z.literal('')),
+  // Chave Pix da escola (recebedora). O formato final sai de normalizePixKey.
+  pixKey: z.string().max(77, 'Chave Pix muito longa.').optional().or(z.literal('')),
   pixKeyType: z.enum(['cpf', 'cnpj', 'email', 'phone', 'random']).optional().or(z.literal('')),
   pixCity: z.string().max(30, 'Cidade muito longa').optional().or(z.literal('')),
 })
@@ -25,6 +26,7 @@ const settingsSchema = z.object({
 export type SettingsActionState = {
   ok: boolean
   error?: string
+  message?: string
   fieldErrors?: Record<string, string>
 }
 
@@ -51,10 +53,16 @@ export async function updateSchoolSettings(
   }
 
   const d = parsed.data
+
+  // Chave Pix no formato que o banco aceita (CPF só com números, celular com +55...).
+  // Sem o tipo escolhido, ele sai do formato da chave.
+  const typedKey = (d.pixKey ?? '').trim()
+  const pix = typedKey ? normalizePixKey(typedKey, d.pixKeyType || null) : null
+  if (pix && !pix.ok) return { ok: false, fieldErrors: { pixKey: pix.error } }
+
   const supabase = await createAdminClient()
 
   // Nome exibido é livre; logo e cores são exclusivos do Premium (branding).
-  // Chave PIX é livre (todos os planos) — habilita a cobrança avulsa no PIX.
   type SchoolUpdate = {
     custom_name: string | null
     pix_key: string | null
@@ -67,8 +75,8 @@ export async function updateSchoolSettings(
   // A cor secundária foi descontinuada (modelo de acento único) — zera no save.
   const update: SchoolUpdate = {
     custom_name: d.customName || null,
-    pix_key: d.pixKey || null,
-    pix_key_type: d.pixKey ? d.pixKeyType || null : null,
+    pix_key: pix?.ok ? pix.key : null,
+    pix_key_type: pix?.ok ? pix.type : null,
     pix_city: d.pixCity || null,
   }
 
@@ -125,5 +133,9 @@ export async function updateSchoolSettings(
   revalidatePath('/admin/settings')
   revalidatePath('/financial')
   revalidatePath('/', 'layout')
+  // Mostra como a chave ficou quando ela mudou de formato ao salvar.
+  if (pix?.ok && pix.key !== typedKey) {
+    return { ok: true, message: `Configurações salvas. A chave Pix ficou assim: ${pix.key}` }
+  }
   return { ok: true }
 }

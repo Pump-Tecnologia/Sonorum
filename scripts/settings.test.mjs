@@ -26,6 +26,8 @@ function load(path, mocks) {
 
 // Módulo real do projeto: o teste segue a chave que vale no app.
 const branding = load('../lib/constants/branding.ts', {})
+// A chave Pix é normalizada pela função real (sem dependências).
+const pix = load('../lib/payments/pix.ts', {})
 
 test('updateSchoolSettings recusa quem não é admin', async () => {
   const { updateSchoolSettings } = load('../lib/actions/settings.ts', {
@@ -35,6 +37,7 @@ test('updateSchoolSettings recusa quem não é admin', async () => {
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
     '@/lib/constants/branding': branding,
+    '@/lib/payments/pix': pix,
   })
 
   const form = new FormData()
@@ -51,6 +54,7 @@ test('updateSchoolSettings valida formato da cor primária', async () => {
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
     '@/lib/constants/branding': branding,
+    '@/lib/payments/pix': pix,
   })
 
   const form = new FormData()
@@ -78,6 +82,7 @@ test('updateSchoolSettings no plano com branding rejeita nome > 10 caracteres', 
     },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
     '@/lib/constants/branding': branding,
+    '@/lib/payments/pix': pix,
   })
 
   const form = new FormData()
