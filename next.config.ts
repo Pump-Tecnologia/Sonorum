@@ -27,6 +27,14 @@ const nextConfig: NextConfig = {
   // outros package-lock.json (home do usuário), quebrando o output tracing.
   outputFileTracingRoot: path.join(__dirname),
 
+  // Anexos de recurso (até 4 MB, lib/constants/uploads.ts) e logo da escola vão
+  // por Server Action, que aceita só 1 MB por padrão. 4,5 MB é o teto da Vercel.
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '4.5mb',
+    },
+  },
+
   async headers() {
     return [
       {

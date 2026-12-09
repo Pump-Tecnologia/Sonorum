@@ -11,6 +11,7 @@ import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
 import { createClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
+import { reportScoreAverage } from '@/lib/reports/scores'
 
 export const metadata = { title: 'Relatórios' }
 
@@ -86,14 +87,13 @@ export default async function ReportsPage({
     }
   }
 
-  const avg = (r: ReportEmbed) => (r.technique_score + r.theory_score + r.repertoire_score + r.practice_score) / 4
+  const avg = (r: ReportEmbed) => reportScoreAverage(r)
   const sentCount = rows.filter((r) => sentSet.has(r.id)).length
   const uniqueStudents = new Set(rows.map((r) => r.student_id)).size
-  const totalScoreSum = rows.reduce(
-    (acc, r) => acc + (r.rep!.technique_score + r.rep!.theory_score + r.rep!.repertoire_score + r.rep!.practice_score) / 4,
-    0,
-  )
-  const overallAvg = rows.length > 0 ? decimal(totalScoreSum / rows.length) : '—'
+  // Só entram na média os relatórios com ao menos um quesito avaliado.
+  const ratedAverages = rows.map((r) => reportScoreAverage(r.rep!)).filter((n): n is number => n !== null)
+  const totalScoreSum = ratedAverages.reduce((acc, n) => acc + n, 0)
+  const overallAvg = ratedAverages.length > 0 ? decimal(totalScoreSum / ratedAverages.length) : '—'
 
   return (
     <div className={styles.page}>
@@ -131,7 +131,7 @@ export default async function ReportsPage({
                       <span className={styles.rowMeta}>{l.title}</span>
                     </span>
                     <span className={styles.rowEnd}>
-                      <StatusPill tone={score >= 4 ? 'success' : 'neutral'}>Nota {decimal(score)}</StatusPill>
+                      {score !== null && <StatusPill tone={score >= 4 ? 'success' : 'neutral'}>Nota {decimal(score)}</StatusPill>}
                       {sent && <StatusPill tone="brand">Enviado</StatusPill>}
                       <WhatsAppNotifyButton action={sendLessonReport} hidden={{ lessonId: l.id }} label={sent ? 'Reenviar' : 'Enviar'} />
                     </span>

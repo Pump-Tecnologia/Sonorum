@@ -30,10 +30,10 @@ export default async function PlansPage() {
           description="Crie planos mensais ou baseados em aulas realizadas, com regras flexíveis de vencimento e descontos de pontualidade para incentivar o pagamento em dia."
           benefits={[
             'Planos com cobrança mensal fixa ou valor por aula realizada',
-            'Dia de vencimento configurável por aluno ou por turma',
+            'Dia de vencimento escolhido para cada aluno',
             'Desconto automático de pontualidade para quem pagar até a data limite',
             'Matrícula rápida de alunos com valores padrão ou valores customizados',
-            'Integração total com a geração de cobranças do módulo Financeiro',
+            'Cobranças do Financeiro geradas a partir das matrículas',
           ]}
           planRequirement="Disponível a partir do plano Solo (R$ 49,90/mês) ou Profissional (R$ 99/mês)."
           isExpired={plan.isExpired}

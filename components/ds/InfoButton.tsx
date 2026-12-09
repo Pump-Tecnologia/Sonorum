@@ -7,6 +7,9 @@ import styles from '@/components/ds/ds.module.css'
 import { useDismiss } from '@/components/ds/useDismiss'
 import { cn } from '@/lib/cn'
 
+// Distância mínima entre o balão e a borda da tela.
+const VIEWPORT_MARGIN = 12
+
 interface InfoButtonProps {
   /** Nome acessível do botão, ex.: "Como funcionam os modelos". */
   label: string
@@ -26,6 +29,17 @@ export function InfoButton({ label, children, align = 'start', className }: Info
   const bubbleId = useId()
   const close = useCallback(() => setOpen(false), [])
   useDismiss(ref, open, close)
+  // O balão nasce colado no botão e pode passar da borda da tela no celular
+  // (botão perto da direita). Ao aparecer, desloca o necessário para caber.
+  const keepInViewport = useCallback((node: HTMLSpanElement | null) => {
+    if (!node) return
+    const rect = node.getBoundingClientRect()
+    const viewport = document.documentElement.clientWidth
+    let shift = 0
+    if (rect.right > viewport - VIEWPORT_MARGIN) shift = viewport - VIEWPORT_MARGIN - rect.right
+    if (rect.left + shift < VIEWPORT_MARGIN) shift = VIEWPORT_MARGIN - rect.left
+    node.style.translate = shift ? `${Math.round(shift)}px 0` : ''
+  }, [])
 
   return (
     <span ref={ref} className={cn(styles.info, className)}>
@@ -41,7 +55,7 @@ export function InfoButton({ label, children, align = 'start', className }: Info
         <IconInfo />
       </button>
       {open && (
-        <span id={bubbleId} role="note" className={cn(styles.infoBubble, align === 'end' && styles.infoBubbleEnd)}>
+        <span id={bubbleId} ref={keepInViewport} role="note" className={cn(styles.infoBubble, align === 'end' && styles.infoBubbleEnd)}>
           {children}
         </span>
       )}

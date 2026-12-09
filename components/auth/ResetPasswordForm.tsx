@@ -15,8 +15,8 @@ export function ResetPasswordForm() {
   const fe = state.fieldErrors ?? {}
 
   return (
-    <form action={action} className={styles.form}>
-      {state.error && <p className={styles.alert}>{state.error}</p>}
+    <form action={action} onReset={(event) => event.preventDefault()} className={styles.form}>
+      {state.error && <p className={styles.alert} role="alert">{state.error}</p>}
 
       <AuthField label="Nova senha" htmlFor="password" error={fe.password} hint="Mínimo de 8 caracteres">
         <AuthInput

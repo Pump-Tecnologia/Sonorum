@@ -58,7 +58,7 @@ export function EditStudentForm({ student }: { student: StudentData }) {
             <Input id="email" name="email" type="email" autoComplete="off" defaultValue={student.email} required />
           </Field>
           <Field label="Telefone" htmlFor="phone" error={fe.phone}>
-            <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="off" defaultValue={student.phone ?? ''} />
+            <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={20} defaultValue={student.phone ?? ''} />
           </Field>
           <Field label="Responsável" htmlFor="parentContact" error={fe.parentContact}>
             <Input id="parentContact" name="parentContact" defaultValue={student.parent_contact ?? ''} autoComplete="off" />

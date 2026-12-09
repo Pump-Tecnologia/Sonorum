@@ -40,7 +40,7 @@ export function RegisterForm() {
     <form action={action} className={styles.form}>
       {plan && <input type="hidden" name="plan" value={plan} />}
       {next && <input type="hidden" name="next" value={next} />}
-      {state.error && <p className={styles.alert}>{state.error}</p>}
+      {state.error && <p className={styles.alert} role="alert">{state.error}</p>}
 
       <AuthField
         label={isSolo ? 'Nome do seu trabalho' : 'Nome da escola'}

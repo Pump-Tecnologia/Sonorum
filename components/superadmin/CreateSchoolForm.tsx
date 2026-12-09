@@ -32,7 +32,7 @@ export function CreateSchoolForm() {
 
   return (
     <Card className="max-w-xl">
-      <form action={action} className="space-y-5">
+      <form action={action} onReset={(event) => event.preventDefault()} className="space-y-5">
         {state.error && <p className="sn-alert" role="alert">{state.error}</p>}
 
         <Field label="Nome da escola" htmlFor="name" error={fe.name}>

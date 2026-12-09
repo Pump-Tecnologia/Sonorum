@@ -1,10 +1,10 @@
+import { RESOURCE_FILE_MAX_BYTES, RESOURCE_FILE_MAX_MB } from '@/lib/constants/uploads'
 import { matchesDeclaredMime } from '@/lib/storage/validate'
 import { createAdminClient } from '@/lib/supabase/server'
 
 // Storage de arquivos de recursos pedagógicos (PDF/partitura). Bucket PRIVADO:
 // todo acesso é mediado por URL assinada gerada no servidor (service role).
 const BUCKET = 'resources'
-const MAX_BYTES = 10 * 1024 * 1024 // 10MB
 const EXT_BY_MIME: Record<string, string> = {
   'application/pdf': 'pdf',
   'image/png': 'png',
@@ -16,7 +16,7 @@ export type UploadResult = { ok: true; path: string } | { ok: false; error: stri
 
 export async function uploadResourceFile(file: File, schoolId: string | null): Promise<UploadResult> {
   if (!file || file.size === 0) return { ok: false, error: 'Arquivo vazio.' }
-  if (file.size > MAX_BYTES) return { ok: false, error: 'Arquivo acima do limite de 10MB.' }
+  if (file.size > RESOURCE_FILE_MAX_BYTES) return { ok: false, error: `Arquivo acima do limite de ${RESOURCE_FILE_MAX_MB} MB.` }
   const ext = EXT_BY_MIME[file.type]
   if (!ext) return { ok: false, error: 'Formato não suportado. Use PDF, PNG, JPG ou WEBP.' }
   // MIME do navegador é falsificável — confirma pelos magic bytes do conteúdo.

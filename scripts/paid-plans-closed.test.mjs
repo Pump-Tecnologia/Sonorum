@@ -68,7 +68,7 @@ test('nenhuma action de cobrança toca no banco ou no gateway', async () => {
 })
 
 async function signUpWith(plan, planModule) {
-  const log = { schools: [], teachers: [], checkouts: [], redirects: [] }
+  const log = { schools: [], teachers: [], checkouts: [], redirects: [], catalogs: [] }
   const table = (name) => ({
     insert: (row) => {
       log[name].push(row)
@@ -86,6 +86,9 @@ async function signUpWith(plan, planModule) {
     },
     '@/lib/constants/plans': planModule,
     '@/lib/auth/redirects': { safeInternalRedirect: () => '/admin' },
+    '@/lib/resources/catalog': { copyCatalogToSchool: async (id) => { log.catalogs.push(id); return 0 } },
+    '@/lib/users/duplicate-email': { isDuplicateEmailError: () => false },
+    '@/lib/auth/password-errors': { updatePasswordErrorMessage: () => 'erro' },
     '@/lib/security/rate-limit': { rateLimit: async () => ({ ok: true }), clientIp: async () => '127.0.0.1' },
     '@/lib/supabase/server': {
       createClient: async () => ({ auth: { signInWithPassword: async () => ({ error: null }) } }),
@@ -108,6 +111,10 @@ test('cadastro com plano pago cria conta gratuita sem ir ao pagamento', async ()
   assert.equal(school.schools[0].plan_type, 'free')
   assert.deepEqual(school.checkouts, [])
   assert.deepEqual(school.redirects, ['/admin'])
+  // Essencial é conta de 1 professor sem tela de Professores: o admin nasce
+  // professor para conseguir marcar a primeira aula, e a biblioteca já vem cheia.
+  assert.equal(school.teachers.length, 1)
+  assert.deepEqual(school.catalogs, ['school-1'])
 
   for (const plan of ['solo', 'solo_pro']) {
     const solo = await signUpWith(plan, plans)

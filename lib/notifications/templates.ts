@@ -12,6 +12,8 @@ interface Template {
 
 // Helpers leves.
 const v = (x: unknown, fallback = ''): string => (x === null || x === undefined ? fallback : String(x))
+// Nota de 1 a 5. Zero ou vazio é quesito que o professor não avaliou.
+const scoreText = (x: unknown): string => (Number(x) > 0 ? `${v(x)}/5` : 'não avaliado')
 const money = (x: unknown): string => `R$ ${Number(x ?? 0).toFixed(2).replace('.', ',')}`
 const days = (x: unknown): string => (Number(x) === 1 ? '1 dia' : `${v(x)} dias`)
 const greeting = (p: NotificationPayload) => `Olá, ${v(p.recipientName ?? p.studentName, 'tudo bem?')}`
@@ -118,15 +120,15 @@ const BASE_TEMPLATES: Record<NotificationEvent, Template> = {
   'lesson.report': {
     subject: (p) => `Relatório da aula${p.lessonDate ? ` de ${v(p.lessonDate)}` : ''}`,
     email: (p) => {
-      const skills = `\n  Técnica ${v(p.technique, '–')}/5\n  Teoria ${v(p.theory, '–')}/5\n  Repertório ${v(p.repertoire, '–')}/5\n  Prática ${v(p.practice, '–')}/5`
+      const skills = `\n  Técnica ${scoreText(p.technique)}\n  Teoria ${scoreText(p.theory)}\n  Repertório ${scoreText(p.repertoire)}\n  Dedicação ${scoreText(p.practice)}`
       const text = `${greeting(p)}\n\nRelatório da sua aula${p.lessonDate ? ` de ${v(p.lessonDate)}` : ''}:${p.lessonTitle ? `\n${v(p.lessonTitle)}` : ''}\n• Avaliação: ${skills}${p.currentSong ? `\n• Música: ${v(p.currentSong)}` : ''}${p.bpm ? `\n• BPM: ${v(p.bpm)}` : ''}${p.notes ? `\n\nObservações: ${v(p.notes)}` : ''}${p.reportUrl ? `\n\n📄 Ver relatório completo: ${v(p.reportUrl)}` : ''}\n\n${sig(p)}`
       const reportBtn = p.reportUrl
         ? `<div style="margin:18px 0"><a href="${v(p.reportUrl)}" style="display:inline-block;background:#25463c;color:#fff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:10px">Ver relatório completo</a></div>`
         : ''
-      const html = htmlWrap(p, `<p>${greeting(p)}</p><p>Segue o relatório da sua aula${p.lessonDate ? ` de <strong>${v(p.lessonDate)}</strong>` : ''}.</p>${p.lessonTitle ? `<p style="margin:18px 0 0;font-size:16px;font-weight:600">${v(p.lessonTitle)}</p>` : ''}<ul><li>Técnica: <strong>${v(p.technique, '–')}/5</strong></li><li>Teoria: <strong>${v(p.theory, '–')}/5</strong></li><li>Repertório: <strong>${v(p.repertoire, '–')}/5</strong></li><li>Prática: <strong>${v(p.practice, '–')}/5</strong></li>${p.currentSong ? `<li>Música atual: ${v(p.currentSong)}</li>` : ''}${p.bpm ? `<li>BPM: ${v(p.bpm)}</li>` : ''}</ul>${p.notes ? `<p style="margin-top:12px"><strong>Observações:</strong> ${v(p.notes)}</p>` : ''}${reportBtn}`)
+      const html = htmlWrap(p, `<p>${greeting(p)}</p><p>Segue o relatório da sua aula${p.lessonDate ? ` de <strong>${v(p.lessonDate)}</strong>` : ''}.</p>${p.lessonTitle ? `<p style="margin:18px 0 0;font-size:16px;font-weight:600">${v(p.lessonTitle)}</p>` : ''}<ul><li>Técnica: <strong>${scoreText(p.technique)}</strong></li><li>Teoria: <strong>${scoreText(p.theory)}</strong></li><li>Repertório: <strong>${scoreText(p.repertoire)}</strong></li><li>Dedicação: <strong>${scoreText(p.practice)}</strong></li>${p.currentSong ? `<li>Música atual: ${v(p.currentSong)}</li>` : ''}${p.bpm ? `<li>BPM: ${v(p.bpm)}</li>` : ''}</ul>${p.notes ? `<p style="margin-top:12px"><strong>Observações:</strong> ${v(p.notes)}</p>` : ''}${reportBtn}`)
       return { html, text }
     },
-    whatsapp: (p) => `${greeting(p)} 🎵\n\n*Relatório da aula*${p.lessonDate ? ` (${v(p.lessonDate)})` : ''}:\n• Técnica ${v(p.technique, '–')}/5\n• Teoria ${v(p.theory, '–')}/5\n• Repertório ${v(p.repertoire, '–')}/5\n• Prática ${v(p.practice, '–')}/5${p.currentSong ? `\n• Música: ${v(p.currentSong)}` : ''}${p.bpm ? `\n• BPM: ${v(p.bpm)}` : ''}${p.reportUrl ? `\n\n📄 ${v(p.reportUrl)}` : ''}\n\n${sig(p)}`,
+    whatsapp: (p) => `${greeting(p)} 🎵\n\n*Relatório da aula*${p.lessonDate ? ` (${v(p.lessonDate)})` : ''}:\n• Técnica ${scoreText(p.technique)}\n• Teoria ${scoreText(p.theory)}\n• Repertório ${scoreText(p.repertoire)}\n• Dedicação ${scoreText(p.practice)}${p.currentSong ? `\n• Música: ${v(p.currentSong)}` : ''}${p.bpm ? `\n• BPM: ${v(p.bpm)}` : ''}${p.reportUrl ? `\n\n📄 ${v(p.reportUrl)}` : ''}\n\n${sig(p)}`,
   },
 
   'progress.monthly_report': {

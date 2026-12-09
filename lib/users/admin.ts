@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import type { Role } from '@/lib/constants/roles'
 import type { TablesUpdate } from '@/lib/types/database'
+import { isDuplicateEmailError } from '@/lib/users/duplicate-email'
 
 // Senha aleatória inicial para a conta; o usuário define a própria senha pelo link de recuperação.
 export function generatePassword(length = 12): string {
@@ -44,7 +45,7 @@ export async function createUserWithProfile({
   })
 
   if (createError || !created.user) {
-    const isDuplicate = /already registered|exists/i.test(createError?.message ?? '')
+    const isDuplicate = isDuplicateEmailError(createError)
     return {
       ok: false,
       error: isDuplicate ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar o usuário.',

@@ -12,19 +12,24 @@ export type PlanActionState = { ok: boolean; error?: string; fieldErrors?: Recor
 // Campos numéricos opcionais chegam como '' do form — vira undefined antes do coerce.
 const optionalNumber = z.preprocess(
   (v) => (v === '' || v == null ? undefined : v),
-  z.coerce.number().min(0).optional(),
+  z.coerce.number({ error: 'Informe um valor válido.' }).min(0, 'O valor não pode ser negativo.').optional(),
 )
 const optionalAge = z.preprocess(
   (v) => (v === '' || v == null ? undefined : v),
-  z.coerce.number().int().min(0).max(120).optional(),
+  z.coerce
+    .number({ error: 'Informe uma idade válida.' })
+    .int('Use um número inteiro.')
+    .min(0, 'Use uma idade entre 0 e 120.')
+    .max(120, 'Use uma idade entre 0 e 120.')
+    .optional(),
 )
 
 const planSchema = z
   .object({
-    name: z.string().min(1).max(255),
+    name: z.string({ error: 'Informe o nome do plano.' }).min(1, 'Informe o nome do plano.').max(255, 'Use no máximo 255 caracteres.'),
     description: z.string().optional(),
-    billingType: z.enum(['monthly', 'per_class']).default('monthly'),
-    amount: z.coerce.number().min(0),
+    billingType: z.enum(['monthly', 'per_class'], { error: 'Escolha o tipo de cobrança.' }).default('monthly'),
+    amount: z.coerce.number({ error: 'Informe um valor válido.' }).min(0, 'O valor não pode ser negativo.'),
     earlyPayAmount: optionalNumber,
     minAge: optionalAge,
     maxAge: optionalAge,

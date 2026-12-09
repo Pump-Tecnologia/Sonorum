@@ -33,7 +33,7 @@ export function ModeloForm({ template }: { template?: TemplateData }) {
   const fieldErrors = state.fieldErrors ?? {}
 
   return (
-    <form action={formAction} className="max-w-4xl space-y-6">
+    <form action={formAction} onReset={(event) => event.preventDefault()} className="max-w-4xl space-y-6">
       {isEdit && <input type="hidden" name="templateId" value={template!.id} />}
 
       <Card className="space-y-4">

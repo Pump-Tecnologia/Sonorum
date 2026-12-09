@@ -118,7 +118,7 @@ export default async function StudentDetailPage({
               action={deleteStudent}
               hidden={{ studentId: student.id }}
               label="Excluir aluno"
-              confirmText={`Excluir ${student.name}? Metas, anotações e acesso serão removidos.`}
+              confirmText={`Excluir ${student.name}? Somem também as aulas, os relatórios e as cobranças, inclusive as pagas. Não dá para desfazer.`}
               buttonClassName={`${dsStyles.menuItem} ${dsStyles.menuItemDanger}`}
             />
           </MoreMenu>

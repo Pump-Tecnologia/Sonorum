@@ -2,6 +2,7 @@ import { LinkButton } from '@/components/ds/Button'
 import { IconArrowRight, IconCheck } from '@/components/ds/icons'
 import { StatusPill } from '@/components/ds/StatusPill'
 import styles from '@/components/billing/locked.module.css'
+import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE } from '@/lib/constants/plans'
 
 export interface LockedFeatureCardProps {
   title: string
@@ -38,6 +39,7 @@ export function LockedFeatureCard({
   graceDaysRemaining = 0,
 }: LockedFeatureCardProps) {
   const buttonLabel = ctaLabel ?? (isExpired ? 'Regularizar assinatura' : 'Ver planos')
+  const salesClosed = !PAID_PLANS_ENABLED && !isExpired
 
   return (
     <section className={styles.card} aria-labelledby="locked-title">
@@ -66,8 +68,12 @@ export function LockedFeatureCard({
       </ul>
 
       <div className={styles.foot}>
-        <p className={styles.requirement}>{planRequirement}</p>
-        <LinkButton href={upgradeUrl}>{buttonLabel} <IconArrowRight /></LinkButton>
+        {/* Com a venda fechada, o botão levaria a planos que não dá para contratar. */}
+        <p className={styles.requirement}>
+          {planRequirement}
+          {salesClosed && <> {PAID_PLANS_SOON_MESSAGE}</>}
+        </p>
+        {!salesClosed && <LinkButton href={upgradeUrl}>{buttonLabel} <IconArrowRight /></LinkButton>}
       </div>
     </section>
   )

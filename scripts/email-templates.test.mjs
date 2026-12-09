@@ -65,6 +65,8 @@ test('relatório com valores comuns continua legível', () => {
   assert.ok(html.includes('Olá, Ana'))
   assert.ok(html.includes('Boa aula, revisar a escala.'))
   assert.ok(html.includes('Técnica: <strong>4/5</strong>'))
-  assert.ok(html.includes('Teoria: <strong>0/5</strong>'))
+  // Nota 0 é quesito não avaliado, não nota zero.
+  assert.ok(html.includes('Teoria: <strong>não avaliado</strong>'))
+  assert.ok(html.includes('Dedicação: <strong>não avaliado</strong>'))
   assert.ok(html.includes('href="https://app.test/relatorio/1"'))
 })

@@ -76,7 +76,7 @@ function TeacherMenu({ r }: { r: ResourceItem }) {
         action={deleteResource}
         hidden={{ resourceId: r.id }}
         label="Excluir recurso"
-        confirmText={`Excluir o recurso "${r.title}"?`}
+        confirmText={`Excluir o recurso "${r.title}"? Ele sai também das aulas em que foi usado e do portal dos alunos.`}
         buttonClassName={`${dsStyles.menuItem} ${dsStyles.menuItemDanger}`}
       />
     </MoreMenu>

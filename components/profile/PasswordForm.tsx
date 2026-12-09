@@ -13,7 +13,14 @@ export function PasswordForm() {
   const fe = state.fieldErrors ?? {}
 
   return (
-    <form action={action} className="space-y-5">
+    <form
+      action={action}
+      onReset={(event) => {
+        // Com erro, mantém o que foi digitado; depois de trocar a senha, limpa.
+        if (!state.ok) event.preventDefault()
+      }}
+      className="space-y-5"
+    >
       {state.ok && (
         <p className="sn-notice-ok" role="status">
           Senha atualizada!

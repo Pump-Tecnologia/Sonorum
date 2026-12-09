@@ -11,16 +11,16 @@ import { releaseCalendarAccess } from '@/lib/calendar/sync'
 export type ProfileActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
 
 const profileSchema = z.object({
-  name: z.string().min(2).max(255),
-  email: z.string().email().max(255),
-  phone: z.string().max(20).optional(),
+  name: z.string({ error: 'Informe seu nome' }).min(2, 'Informe seu nome').max(255, 'Use no máximo 255 caracteres'),
+  email: z.string({ error: 'Informe o e-mail' }).email('E-mail inválido').max(255, 'Use no máximo 255 caracteres'),
+  phone: z.string().max(20, 'Use no máximo 20 caracteres').optional(),
 })
 
 const passwordSchema = z
   .object({
-    currentPassword: z.string().min(1, 'Informe a senha atual'),
-    newPassword: z.string().min(8, 'Mínimo de 8 caracteres'),
-    confirmation: z.string(),
+    currentPassword: z.string({ error: 'Informe a senha atual' }).min(1, 'Informe a senha atual'),
+    newPassword: z.string({ error: 'Informe a nova senha' }).min(8, 'Mínimo de 8 caracteres'),
+    confirmation: z.string({ error: 'Confirme a nova senha' }),
   })
   .refine((d) => d.newPassword === d.confirmation, {
     message: 'As senhas não conferem',
@@ -97,23 +97,38 @@ export async function updateOwnPassword(_prev: ProfileActionState, formData: For
   return { ok: true }
 }
 
+const DELETE_ACCOUNT_FAILED = 'Não foi possível excluir a conta. Tente de novo.'
+
 // Apaga a própria conta — disponível para professores e alunos (administrador encerra via suporte)
-export async function deleteOwnAccount(formData: FormData) {
+export async function deleteOwnAccount(_prev: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
   const me = await getCurrentUser()
-  if (!me?.email || me.role === 'admin') return
+  if (!me?.email) return { ok: false, error: 'Acesso negado.' }
+  if (me.role === 'admin') return { ok: false, error: 'Para excluir a conta de administrador, fale com o suporte.' }
 
   const password = String(formData.get('password') ?? '')
-  if (!password) return
+  if (!password) return { ok: false, fieldErrors: { password: 'Informe a senha' } }
 
-  // Valida senha
+  // Valida senha. Senha errada volta como invalid_credentials (HTTP 400); limite
+  // de tentativas e falha do servidor caem na mensagem genérica.
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email: me.email, password })
-  if (error) return
+  if (error) {
+    const wrongPassword = error.code === 'invalid_credentials' || error.status === 400
+    return wrongPassword
+      ? { ok: false, fieldErrors: { password: 'Senha incorreta.' } }
+      : { ok: false, error: DELETE_ACCOUNT_FAILED }
+  }
 
   // Apaga via service-role (cascateia tudo)
-  const admin = await createAdminClient()
-  await releaseCalendarAccess(me.id)
-  await admin.auth.admin.deleteUser(me.id)
+  try {
+    const admin = await createAdminClient()
+    await releaseCalendarAccess(me.id)
+    const { error: deleteError } = await admin.auth.admin.deleteUser(me.id)
+    if (deleteError) throw deleteError
+  } catch (e) {
+    console.error(`Excluir conta: falha ao apagar o usuário ${me.id}:`, e instanceof Error ? e.message : e)
+    return { ok: false, error: DELETE_ACCOUNT_FAILED }
+  }
   await supabase.auth.signOut()
 
   redirect('/login')

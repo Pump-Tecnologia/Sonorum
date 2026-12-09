@@ -16,6 +16,9 @@ export type NotifyActionState = {
   error?: string
   // Links wa.me que o componente client deve abrir (target=_blank).
   whatsappLinks?: Array<{ to: string; name: string | null; url: string }>
+  // Quantos envios automáticos saíram (e-mail + WhatsApp oficial). Zero quando o
+  // aluno não tem e-mail de aviso ligado e a escola não tem WhatsApp oficial.
+  delivered?: number
 }
 
 async function requireStaff() {
@@ -137,7 +140,11 @@ export async function sendLessonReport(
 
   revalidatePath(`/lessons/${lessonId}/planner`)
   revalidatePath('/admin/reports')
-  return { ok: true, whatsappLinks: delivery.result.whatsapp.links }
+  return {
+    ok: true,
+    whatsappLinks: delivery.result.whatsapp.links,
+    delivered: delivery.result.email.sent + delivery.result.whatsapp.sent,
+  }
 }
 
 // Salva o relatório da aula E, em planos com Relatórios, já envia ao aluno —
