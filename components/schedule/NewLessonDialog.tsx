@@ -51,8 +51,6 @@ export function NewLessonDialog({ open, range, students, teachers, rooms, role, 
 
   return (
     <Dialog open={open} onClose={onClose} title="Nova aula" info="Marque uma vez e, se quiser, repita toda semana.">
-      {state.error && <FormAlert>{state.error}</FormAlert>}
-
       {/* O React limpa o form depois de cada action, inclusive com erro de
           validação. O rascunho fica no estado para não se perder. */}
       <form action={action} onReset={(event) => event.preventDefault()} className={dsStyles.form}>
@@ -119,9 +117,12 @@ export function NewLessonDialog({ open, range, students, teachers, rooms, role, 
           </Select>
         </Field>
 
-        <Field label="Observações" htmlFor="notes">
-          <Textarea id="notes" name="notes" rows={2} value={draft.notes} onChange={set('notes')} placeholder="Opcional" />
+        <Field label="Recado para o aluno" htmlFor="notes">
+          <Textarea id="notes" name="notes" rows={2} value={draft.notes} onChange={set('notes')} placeholder="Opcional, o aluno vai ler" />
         </Field>
+
+        {/* Perto do botão: quem acabou de tocar em Criar aula vê o erro. */}
+        {state.error && <FormAlert>{state.error}</FormAlert>}
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>

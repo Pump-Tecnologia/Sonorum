@@ -48,7 +48,7 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
           className="space-y-5"
         >
           {state.ok && (
-            <p className="sn-notice-ok" role="status">Configurações salvas</p>
+            <p className="sn-notice-ok" role="status">{state.message ?? 'Configurações salvas'}</p>
           )}
           {state.error && (
             <p className="sn-alert" role="alert">
@@ -130,23 +130,26 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
             </div>
           )}
 
-          {/* Chave PIX — disponível em todos os planos (cobrança avulsa) */}
+          {/* Chave Pix: o servidor grava no formato que o banco aceita */}
           <div className="sn-subpanel space-y-4">
             <div className="flex items-center gap-1">
-              <h3 className="sn-card-title text-[15px]">Recebimento PIX</h3>
-              <InfoButton label="Sobre o recebimento PIX">Sua chave PIX é usada para gerar a cobrança dos alunos. O pagamento cai direto na sua conta, sem intermediação do Sonorum.</InfoButton>
+              <h3 className="sn-card-title text-[15px]">Recebimento Pix</h3>
+              <InfoButton label="Sobre o recebimento Pix">Sua chave Pix é usada para gerar a cobrança dos alunos. O pagamento cai direto na sua conta, sem intermediação do Sonorum.</InfoButton>
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
-              <Field label="Chave PIX" htmlFor="pixKey" error={fe.pixKey}>
+              <Field label="Chave Pix" htmlFor="pixKey" error={fe.pixKey}>
+                {/* key: depois de salvar, o campo mostra a chave como ela foi gravada */}
                 <Input
+                  key={school.pixKey ?? ''}
                   id="pixKey"
                   name="pixKey"
                   defaultValue={school.pixKey ?? ''}
-                  placeholder="email, CPF/CNPJ, celular ou chave aleatória"
+                  placeholder="E-mail, CPF, CNPJ, celular ou chave aleatória"
+                  invalid={Boolean(fe.pixKey)}
                 />
               </Field>
               <Field label="Tipo da chave" htmlFor="pixKeyType" error={fe.pixKeyType}>
-                <Select id="pixKeyType" name="pixKeyType" defaultValue={school.pixKeyType ?? ''}>
+                <Select key={school.pixKeyType ?? ''} id="pixKeyType" name="pixKeyType" defaultValue={school.pixKeyType ?? ''}>
                   <option value="">Selecione…</option>
                   {PIX_KEY_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>{t.label}</option>
@@ -156,7 +159,7 @@ export function SchoolSettingsForm({ school, canBrand }: { school: SchoolData; c
             </div>
             <Field
               label="Cidade do recebedor"
-              info="Aparece no comprovante do PIX."
+              info="Aparece no comprovante do Pix."
               htmlFor="pixCity"
               error={fe.pixCity}
             >

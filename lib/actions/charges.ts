@@ -5,7 +5,14 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { getPlanContext } from '@/lib/auth/plan'
 import { notify } from '@/lib/notifications/notify'
-import { amountForPayment } from '@/lib/finance'
+import {
+  amountForPayment,
+  describeMonthGeneration,
+  isChargeStatus,
+  isPaymentMethod,
+  planMonthCharges,
+  type MonthEnrollment,
+} from '@/lib/finance'
 import { appBaseUrl } from '@/lib/payments'
 import { brMonthBounds, dateInBR, isValidCalendarDate } from '@/lib/timezone'
 
@@ -13,13 +20,60 @@ import { brMonthBounds, dateInBR, isValidCalendarDate } from '@/lib/timezone'
 const ATTENDED_STATUSES = ['completed', 'late']
 
 // ── Cobrança de um aluno (plano-primeiro; avulsa só via checkbox) ────────────
-// Disponível em todos os planos (financeiro liberado no Essencial). A cobrança
-// padrão vem do PLANO/matrícula ativa do aluno; "avulsa" é uma exceção marcada.
+// Exige o módulo financeiro do plano. A cobrança padrão vem do PLANO/matrícula
+// ativa do aluno; "avulsa" é uma exceção marcada.
 export type CreateChargeState = {
   ok: boolean
   error?: string
+  message?: string
   fieldErrors?: Record<string, string>
   chargeId?: string
+}
+
+type SupabaseServer = Awaited<ReturnType<typeof createClient>>
+
+// Grava a cobrança. Só existe uma cobrança de plano por matrícula e vencimento:
+// se a deste vencimento foi cancelada, ela volta a valer com os dados novos.
+async function saveCharge(
+  supabase: SupabaseServer,
+  row: ChargeInsert,
+): Promise<{ id: string } | { error: string }> {
+  if (row.enrollment_id) {
+    const { data: current } = await supabase
+      .from('charges')
+      .select('id, status')
+      .eq('school_id', row.school_id)
+      .eq('enrollment_id', row.enrollment_id)
+      .eq('due_date', row.due_date)
+      .maybeSingle()
+    if (current && current.status !== 'cancelled') {
+      return { error: 'Já existe uma cobrança para esse aluno nesse vencimento.' }
+    }
+    if (current) {
+      const { data: revived, error } = await supabase
+        .from('charges')
+        .update({
+          amount: row.amount,
+          early_pay_amount: row.early_pay_amount,
+          status: 'pending',
+          description: row.description,
+          paid_at: null,
+          paid_amount: null,
+          payment_method: null,
+        })
+        .eq('id', current.id)
+        .eq('status', 'cancelled')
+        .select('id')
+        .maybeSingle()
+      if (error || !revived) return { error: 'Não foi possível criar a cobrança. Tente de novo.' }
+      return { id: revived.id }
+    }
+  }
+
+  const { data: inserted, error } = await supabase.from('charges').insert(row).select('id').single()
+  if (error?.code === '23505') return { error: 'Já existe uma cobrança para esse aluno nesse vencimento.' }
+  if (error || !inserted) return { error: 'Não foi possível criar a cobrança. Tente de novo.' }
+  return { id: inserted.id }
 }
 
 type ChargeInsert = {
@@ -36,7 +90,7 @@ type ChargeInsert = {
 // Deriva a cobrança a partir da matrícula ativa do aluno (mensalidade = valor
 // cheio + snapshot do desconto; por-aula = preço × aulas realizadas no mês).
 async function resolvePlanCharge(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: SupabaseServer,
   schoolId: string,
   studentId: string,
   dueDate: string,
@@ -119,31 +173,39 @@ export async function createCharge(
     planName = resolved.planName
   }
 
-  const { data: inserted, error } = await supabase.from('charges').insert(row).select('id').single()
-  if (error || !inserted) {
-    if (error?.code === '23505') return { ok: false, error: 'Já existe uma cobrança para esse aluno nesse vencimento.' }
-    return { ok: false, error: 'Não foi possível criar a cobrança.' }
-  }
+  const saved = await saveCharge(supabase, row)
+  if ('error' in saved) return { ok: false, error: saved.error }
 
-  // Notifica o aluno com o link de pagamento (PIX). Não bloqueia a criação.
+  // Notifica o aluno com o link de pagamento (Pix). Não bloqueia a criação.
+  const dueLabel = new Date(dueDate + 'T12:00:00').toLocaleDateString('pt-BR')
   await notify('charge.created', studentId, {
     amount: row.amount,
-    dueDate: new Date(dueDate + 'T12:00:00').toLocaleDateString('pt-BR'),
+    dueDate: dueLabel,
     planName,
-    payUrl: `${appBaseUrl()}/pagar/${inserted.id}`,
-  }, { schoolId: me.schoolId, relatedId: inserted.id }).catch(() => {})
+    payUrl: `${appBaseUrl()}/pagar/${saved.id}`,
+  }, { schoolId: me.schoolId, relatedId: saved.id }).catch((err: unknown) => {
+    console.error('[charges] aviso de cobrança nova não enviado', err instanceof Error ? err.message : err)
+  })
 
   revalidatePath('/financial')
-  return { ok: true, chargeId: inserted.id }
+  return { ok: true, chargeId: saved.id, message: `Cobrança criada com vencimento em ${dueLabel}.` }
 }
 
-export async function updateChargeStatus(formData: FormData) {
+export type ChargeStatusState = { ok: boolean; error?: string; message?: string }
+
+export async function updateChargeStatus(
+  _prev: ChargeStatusState,
+  formData: FormData,
+): Promise<ChargeStatusState> {
   const me = await getCurrentUser()
-  if (me?.role !== 'admin' || !me.schoolId) return
+  if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const chargeId = String(formData.get('chargeId') ?? '')
   const status = String(formData.get('status') ?? '')
-  const paymentMethod = String(formData.get('paymentMethod') ?? '') || null
+  const method = String(formData.get('paymentMethod') ?? '')
+  if (!chargeId || !isChargeStatus(status)) return { ok: false, error: 'Escolha um status da lista.' }
+  if (status === 'paid' && method && !isPaymentMethod(method)) return { ok: false, error: 'Escolha a forma de pagamento.' }
+  const paymentMethod = status === 'paid' ? method || null : null
 
   const supabase = await createClient()
 
@@ -156,14 +218,25 @@ export async function updateChargeStatus(formData: FormData) {
     .eq('id', chargeId)
     .eq('school_id', me.schoolId)
     .maybeSingle()
-  if (!charge) return
+  if (!charge) return { ok: false, error: 'Cobrança não encontrada.' }
 
-  // Cobrança de matrícula (plano mensal) exige o módulo financeiro (pago).
-  // Cobrança avulsa (student_id, sem matrícula) é liberada em todos os planos.
+  // Cobrança de matrícula (plano mensal) exige o módulo financeiro.
   if (charge.enrollment_id != null) {
     const { features } = await getPlanContext()
-    if (!features.financial) return
+    if (!features.financial) return { ok: false, error: 'Financeiro indisponível no seu plano.' }
   }
+
+  // Cancelada não volta a valer (o link de pagamento já foi dado como encerrado).
+  // Para cobrar de novo, "Nova cobrança" reaproveita o mesmo vencimento.
+  if (charge.status === 'cancelled' && status !== 'cancelled') {
+    return { ok: false, error: 'Cobrança cancelada não pode ser reaberta. Para cobrar de novo, crie a cobrança em Nova cobrança.' }
+  }
+
+  // "Pendente" com o vencimento já passado continua aparecendo como atrasada.
+  const today = dateInBR()
+  const stillOverdue = status === 'pending' && charge.due_date < today
+  const overdueNote = stillOverdue ? 'A cobrança continua atrasada porque o vencimento já passou.' : undefined
+  if (charge.status === status) return { ok: true, message: overdueNote }
 
   type ChargeUpdate = {
     status: string
@@ -171,19 +244,15 @@ export async function updateChargeStatus(formData: FormData) {
     payment_method?: string | null
     paid_amount?: number | null
   }
-  // Não reabre cobrança cancelada por engano (cancelled → paid/pending).
-  if (charge.status === 'cancelled' && status !== 'cancelled') return
-
   const update: ChargeUpdate = { status }
   let paidAmount: number | null = null
 
   if (status === 'paid') {
-    const paidOn = dateInBR()
     paidAmount = amountForPayment(
       Number(charge.amount),
       charge.early_pay_amount != null ? Number(charge.early_pay_amount) : null,
       charge.due_date,
-      paidOn,
+      today,
     )
     update.paid_at = new Date().toISOString()
     update.payment_method = paymentMethod
@@ -194,9 +263,11 @@ export async function updateChargeStatus(formData: FormData) {
     update.paid_amount = null
   }
 
-  await supabase.from('charges').update(update).eq('id', chargeId).eq('school_id', me.schoolId)
+  const { error } = await supabase.from('charges').update(update).eq('id', chargeId).eq('school_id', me.schoolId)
+  if (error) return { ok: false, error: 'Não foi possível mudar o status. Tente de novo.' }
 
-  // Pagamento confirmado → notifica o aluno com o valor realmente recebido.
+  // Pagamento confirmado → avisa o aluno com o valor realmente recebido. O aviso
+  // não desfaz a baixa se falhar.
   if (status === 'paid') {
     const enr = charge.enrollment as { student_id: string } | null
     const studentId = enr?.student_id ?? charge.student_id ?? null
@@ -204,118 +275,147 @@ export async function updateChargeStatus(formData: FormData) {
       await notify('charge.paid', studentId, {
         amount: paidAmount ?? Number(charge.amount),
         paymentMethod,
-      }, { schoolId: me.schoolId, relatedId: chargeId })
+      }, { schoolId: me.schoolId, relatedId: chargeId }).catch((err: unknown) => {
+        console.error('[charges] aviso de pagamento não enviado', err instanceof Error ? err.message : err)
+      })
     }
   }
 
   revalidatePath('/financial')
+  return { ok: true, message: overdueNote }
 }
 
-// Gera cobranças do mês para todas as matrículas ativas da escola.
+export type GenerateMonthState = { ok: boolean; error?: string; message?: string; details?: string[] }
+
+type MonthEnrollmentRow = {
+  id: string
+  student_id: string
+  due_day: number
+  custom_amount: number | null
+  student: { name: string } | null
+  plan: { name: string; amount: number; billing_type: string; early_pay_amount: number | null } | null
+}
+
+// Gera as cobranças do mês para as matrículas ativas da escola e conta o que fez.
 // Mensal → valor cheio do plano/custom + snapshot do desconto de pontualidade.
 // Por aula → preço por aula × nº de aulas realizadas (completed/late) no mês.
-export async function generateMonthlyCharges(formData: FormData) {
+export async function generateMonthlyCharges(
+  _prev: GenerateMonthState,
+  formData: FormData,
+): Promise<GenerateMonthState> {
   const me = await getCurrentUser()
-  if (me?.role !== 'admin' || !me.schoolId) return
+  if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
+  const schoolId = me.schoolId
   const { features } = await getPlanContext()
-  if (!features.financial) return
+  if (!features.financial) return { ok: false, error: 'Financeiro indisponível no seu plano.' }
 
   const monthStr = String(formData.get('month') ?? '') // YYYY-MM
-  if (!/^\d{4}-\d{2}$/.test(monthStr)) return
-
   const [year, month] = monthStr.split('-').map(Number)
-  const bounds = brMonthBounds(year, month)
-  if (!bounds) return
+  const bounds = /^\d{4}-\d{2}$/.test(monthStr) ? brMonthBounds(year, month) : null
+  if (!bounds) return { ok: false, error: 'Mês inválido.' }
+  const monthStart = `${monthStr}-01`
+  const monthEnd = `${monthStr}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`
+
   const supabase = await createClient()
-
-  const { data: enrollments } = await supabase
-    .from('enrollments')
-    .select('id, student_id, due_day, custom_amount, plan:plans(amount, billing_type, early_pay_amount)')
-    .eq('school_id', me.schoolId)
-    .eq('status', 'active')
-
-  if (!enrollments?.length) return
-
-  // Conta aulas realizadas no mês por aluno (necessário só p/ planos por-aula).
-  const { data: lessons } = await supabase
-    .from('lessons')
-    .select('student_id, status')
-    .eq('school_id', me.schoolId)
-    .gte('start_datetime', bounds.startISO)
-    .lt('start_datetime', bounds.endISO)
-    .in('status', ATTENDED_STATUSES)
-
-  const attendedByStudent = new Map<string, number>()
-  for (const l of lessons ?? []) {
-    attendedByStudent.set(l.student_id, (attendedByStudent.get(l.student_id) ?? 0) + 1)
+  const [{ data: enrollData, error: enrollError }, { data: activeStudents }] = await Promise.all([
+    supabase
+      .from('enrollments')
+      .select('id, student_id, due_day, custom_amount, student:users(name), plan:plans(name, amount, billing_type, early_pay_amount)')
+      .eq('school_id', schoolId)
+      .eq('status', 'active'),
+    supabase.from('users').select('id').eq('school_id', schoolId).eq('role', 'student').eq('status', 'active'),
+  ])
+  if (enrollError) return { ok: false, error: 'Não foi possível ler as matrículas. Tente de novo.' }
+  const enrollRows = (enrollData ?? []) as unknown as MonthEnrollmentRow[]
+  if (enrollRows.length === 0) {
+    return { ok: false, error: 'Nenhum aluno com plano ativo. Matricule os alunos em um plano para gerar o mês.' }
   }
 
-  type ChargeInsert = {
-    school_id: string
-    enrollment_id: string
-    amount: number
-    early_pay_amount: number | null
-    due_date: string
-    status: string
+  const [{ data: lessons, error: lessonsError }, { data: existing, error: existingError }] = await Promise.all([
+    // Aulas realizadas no mês por aluno (só pesa nos planos por aula).
+    supabase
+      .from('lessons')
+      .select('student_id')
+      .eq('school_id', schoolId)
+      .gte('start_datetime', bounds.startISO)
+      .lt('start_datetime', bounds.endISO)
+      .in('status', ATTENDED_STATUSES),
+    // O que já existe no mês, inclusive as canceladas.
+    supabase
+      .from('charges')
+      .select('enrollment_id, due_date, status')
+      .eq('school_id', schoolId)
+      .in('enrollment_id', enrollRows.map((e) => e.id))
+      .gte('due_date', monthStart)
+      .lte('due_date', monthEnd),
+  ])
+  if (lessonsError || existingError) return { ok: false, error: 'Não foi possível ler as cobranças do mês. Tente de novo.' }
+
+  const attendedByStudent: Record<string, number> = {}
+  for (const l of lessons ?? []) attendedByStudent[l.student_id] = (attendedByStudent[l.student_id] ?? 0) + 1
+
+  const enrollments: MonthEnrollment[] = enrollRows.map((e) => ({
+    id: e.id,
+    studentId: e.student_id,
+    studentName: e.student?.name ?? 'Aluno sem nome',
+    dueDay: e.due_day,
+    customAmount: e.custom_amount,
+    plan: e.plan ? { amount: e.plan.amount, billingType: e.plan.billing_type, earlyPayAmount: e.plan.early_pay_amount } : null,
+  }))
+  const plan = planMonthCharges({
+    year,
+    month,
+    enrollments,
+    attendedByStudent,
+    existing: (existing ?? []).flatMap((c) => (c.enrollment_id ? [{ enrollmentId: c.enrollment_id, dueDate: c.due_date, status: c.status }] : [])),
+  })
+
+  let created: Array<{ id: string; amount: number; due_date: string; enrollment_id: string | null }> = []
+  if (plan.drafts.length > 0) {
+    // ignoreDuplicates: se outra aba gerou o mesmo mês agora, não duplica nem falha.
+    const { data: inserted, error } = await supabase
+      .from('charges')
+      .upsert(
+        plan.drafts.map((d) => ({
+          school_id: schoolId,
+          enrollment_id: d.enrollmentId,
+          amount: d.amount,
+          early_pay_amount: d.earlyPayAmount,
+          due_date: d.dueDate,
+          status: 'pending',
+        })),
+        { onConflict: 'enrollment_id,due_date', ignoreDuplicates: true },
+      )
+      .select('id, amount, due_date, enrollment_id')
+    if (error) return { ok: false, error: 'Não foi possível gerar as cobranças. Tente de novo.' }
+    created = inserted ?? []
   }
-  const charges: ChargeInsert[] = []
 
-  // Último dia do mês alvo — evita que due_day 29–31 role pro mês seguinte.
-  const lastDayOfMonth = new Date(year, month, 0).getDate()
+  // Avisa cada aluno da cobrança nova, com o link de pagamento.
+  const byEnrollment = new Map(enrollRows.map((e) => [e.id, e]))
+  await Promise.all(created.map((c) => {
+    const enr = c.enrollment_id ? byEnrollment.get(c.enrollment_id) : undefined
+    if (!enr) return Promise.resolve()
+    return notify('charge.created', enr.student_id, {
+      amount: Number(c.amount),
+      dueDate: new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR'),
+      planName: enr.plan?.name ?? null,
+      payUrl: `${appBaseUrl()}/pagar/${c.id}`,
+    }, { schoolId, relatedId: c.id }).catch((err: unknown) => {
+      console.error('[charges] aviso de cobrança nova não enviado', err instanceof Error ? err.message : err)
+    })
+  }))
 
-  for (const e of enrollments) {
-    const plan = e.plan as { amount: number; billing_type: string; early_pay_amount: number | null } | null
-    const dueDay = Math.min(e.due_day, lastDayOfMonth)
-    const dueDate = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(dueDay).padStart(2, '0')}`
-    const unit = e.custom_amount != null ? Number(e.custom_amount) : Number(plan?.amount ?? 0)
-
-    if (plan?.billing_type === 'per_class') {
-      const count = attendedByStudent.get(e.student_id) ?? 0
-      if (count === 0) continue // sem aulas dadas → sem cobrança no mês
-      charges.push({
-        school_id: me.schoolId,
-        enrollment_id: e.id,
-        amount: unit * count,
-        early_pay_amount: null,
-        due_date: dueDate,
-        status: 'pending',
-      })
-    } else {
-      // Mensal: desconto só vale se o valor não foi sobrescrito por um custom.
-      const earlyPay = e.custom_amount == null && plan?.early_pay_amount != null
-        ? Number(plan.early_pay_amount)
-        : null
-      charges.push({
-        school_id: me.schoolId,
-        enrollment_id: e.id,
-        amount: unit,
-        early_pay_amount: earlyPay,
-        due_date: dueDate,
-        status: 'pending',
-      })
-    }
-  }
-
-  if (!charges.length) return
-
-  // upsert ignoreDuplicates → só as recém-criadas retornam (não duplica o mês).
-  const { data: inserted } = await supabase
-    .from('charges')
-    .upsert(charges, { onConflict: 'enrollment_id,due_date', ignoreDuplicates: true })
-    .select('id, amount, due_date, enrollment:enrollments(student_id, plan:plans(name))')
-
-  if (inserted?.length) {
-    await Promise.all(inserted.map((c) => {
-      const enr = c.enrollment as { student_id: string; plan: { name: string } | null } | null
-      if (!enr) return Promise.resolve()
-      return notify('charge.created', enr.student_id, {
-        amount: Number(c.amount),
-        dueDate: new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR'),
-        planName: enr.plan?.name ?? null,
-        payUrl: `${appBaseUrl()}/pagar/${c.id}`,
-      }, { schoolId: me.schoolId, relatedId: c.id })
-    }))
-  }
+  const enrolledStudents = new Set(enrollRows.map((e) => e.student_id))
+  const withoutPlan = (activeStudents ?? []).filter((s) => !enrolledStudents.has(s.id)).length
+  const existingCount = plan.skipped.filter((s) => s.reason === 'exists').length + (plan.drafts.length - created.length)
+  const summary = describeMonthGeneration({
+    created: created.length,
+    existing: existingCount,
+    skipped: plan.skipped.filter((s) => s.reason !== 'exists'),
+    withoutPlan,
+  })
 
   revalidatePath('/financial')
+  return { ok: true, ...summary }
 }

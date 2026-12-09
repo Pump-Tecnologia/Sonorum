@@ -150,6 +150,7 @@ function SectionEditor({
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [resourceError, setResourceError] = useState<string | null>(null)
   // Filtro de categoria do RECURSO — começa na categoria da seção (Aquecimento
   // sugere recursos de Aquecimento, etc.); '' = todas.
   const [category, setCategory] = useState<string>(section.defaultResourceCategory ?? '')
@@ -177,23 +178,32 @@ function SectionEditor({
     }
   }
 
-  function attach(resourceId: string) {
+  // Anexar e tirar: o erro do servidor (ou da rede) aparece logo abaixo da lista.
+  function runResourceAction(action: typeof attachResource, fd: FormData, fallback: string) {
+    setResourceError(null)
     startTransition(async () => {
-      const fd = new FormData()
-      fd.set('lessonId', lessonId)
-      fd.set('resourceId', resourceId)
-      fd.set('section', section.id)
-      await attachResource(fd)
+      try {
+        const result = await action(fd)
+        if (!result.ok) setResourceError(result.error ?? fallback)
+      } catch {
+        setResourceError(fallback)
+      }
     })
   }
 
+  function attach(resourceId: string) {
+    const fd = new FormData()
+    fd.set('lessonId', lessonId)
+    fd.set('resourceId', resourceId)
+    fd.set('section', section.id)
+    runResourceAction(attachResource, fd, 'Não foi possível anexar o recurso. Tente de novo.')
+  }
+
   function detach(pivotId: string) {
-    startTransition(async () => {
-      const fd = new FormData()
-      fd.set('pivotId', pivotId)
-      fd.set('lessonId', lessonId)
-      await detachResource(fd)
-    })
+    const fd = new FormData()
+    fd.set('pivotId', pivotId)
+    fd.set('lessonId', lessonId)
+    runResourceAction(detachResource, fd, 'Não foi possível tirar o recurso da aula. Tente de novo.')
   }
 
   const visibleResults = results.filter((r) => !attachedIds.has(r.id))
@@ -238,6 +248,8 @@ function SectionEditor({
           ))}
         </ul>
       )}
+
+      {resourceError && !pending && <p className={`${styles.pickerNote} ${styles.bad}`} role="alert">{resourceError}</p>}
 
       {!picker && !creating && (
         <div className={styles.sectionActions}>

@@ -7,9 +7,9 @@ import { pixQrSvg } from '@/lib/payments/pix-qr'
 import { createAdminClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
 
-export const metadata = { title: 'Pagamento PIX' }
+export const metadata = { title: 'Pagamento Pix' }
 
-// Página pública (sem login): o aluno abre o link e paga via PIX da escola.
+// Página pública (sem login): o aluno abre o link e paga pelo Pix da escola.
 // Lê com service-role pois o pagador não está autenticado; expõe só o mínimo
 // (nome do aluno, valor, escola). O id da cobrança é um UUID não adivinhável.
 export default async function PagarPage({
@@ -39,7 +39,7 @@ export default async function PagarPage({
   if (!school?.pix_key) {
     return (
       <PagarShell>
-        <Message title="PIX não configurado" body={`${schoolName} ainda não cadastrou a chave PIX. Fale com a escola.`} />
+        <Message title="Pix não configurado" body={`${schoolName} ainda não cadastrou a chave Pix. Fale com a escola.`} />
       </PagarShell>
     )
   }
@@ -104,7 +104,7 @@ export default async function PagarPage({
       <p className={styles.copyLabel}>Ou use o Pix copia e cola</p>
       <div className={styles.copyRow}>
         <p className={styles.copyCode}>{payload}</p>
-        <CopyButton value={payload} label="Copiar" className={styles.copyButton} />
+        <CopyButton value={payload} label="Copiar" className={styles.copyButton} failClassName={styles.copyFail} />
       </div>
 
       <ol className={styles.steps}>

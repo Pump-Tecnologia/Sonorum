@@ -148,7 +148,11 @@ test('updateChargeStatus impede reabrir cobrança cancelada', async () => {
         }),
       }),
     },
-    '@/lib/finance': { amountForPayment: () => 200 },
+    '@/lib/finance': {
+      amountForPayment: () => 200,
+      isChargeStatus: (s) => ['pending', 'paid', 'overdue', 'cancelled'].includes(s),
+      isPaymentMethod: () => true,
+    },
     '@/lib/payments': { appBaseUrl: () => 'https://app.sonorum.com.br' },
     '@/lib/timezone': { brMonthBounds: () => ({}), dateInBR: () => '2026-11-10', isValidCalendarDate: () => true },
     '@/lib/notifications/notify': { notify: async () => {} },
@@ -157,6 +161,8 @@ test('updateChargeStatus impede reabrir cobrança cancelada', async () => {
   const form = new FormData()
   form.set('chargeId', 'charge-1')
   form.set('status', 'paid')
-  await updateChargeStatus(form)
+  const res = await updateChargeStatus({ ok: true }, form)
   assert.equal(updated, false, 'Não deve atualizar nem reabrir cobrança cancelada')
+  assert.equal(res.ok, false)
+  assert.match(res.error, /não pode ser reaberta/)
 })

@@ -137,7 +137,7 @@
 
 .actionTitle { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.6px; line-height: 1.15; }
 .actionButtons { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
-.actionButtons > form, .actionButtons > form > button, .actionButtons > a { width: 100%; }
+.actionButtons > form, .actionButtons > form > button, .actionButtons > a, .actionButtons > button { width: 100%; }
 .actionResult { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--sn-text-muted); }
 
 /* aula em andamento: cartão escuro, o resto da tela fica em segundo plano */
@@ -172,6 +172,9 @@
 .manualForm { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .manualForm select { flex: 1; min-width: 0; }
 .manualForm select { min-height: 40px; padding-top: 0; padding-bottom: 0; border-radius: var(--sn-radius-pill); font-size: var(--sn-field-text); }
+/* erro de uma ação da aula, logo abaixo dos botões */
+.formAlert { margin-top: 10px; }
+.actionButtons > .formAlert { margin-top: 0; }
 
 /* plano de hoje (só leitura) */
 .planList { display: flex; flex-direction: column; gap: 18px; }

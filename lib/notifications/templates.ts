@@ -1,4 +1,5 @@
 import { SCHOOL_BRAND_COLOR_ENABLED } from '@/lib/constants/branding'
+import { formatBRL } from '@/lib/format'
 import { escapeHtml } from '@/lib/notifications/escape-html'
 import type { NotificationEvent, NotificationPayload } from '@/lib/notifications/types'
 
@@ -14,18 +15,19 @@ interface Template {
 const v = (x: unknown, fallback = ''): string => (x === null || x === undefined ? fallback : String(x))
 // Nota de 1 a 5. Zero ou vazio é quesito que o professor não avaliou.
 const scoreText = (x: unknown): string => (Number(x) > 0 ? `${v(x)}/5` : 'não avaliado')
-const money = (x: unknown): string => `R$ ${Number(x ?? 0).toFixed(2).replace('.', ',')}`
+// Mesmo formato das telas: "R$ 1.250,00".
+const money = (x: unknown): string => formatBRL(Number(x ?? 0))
 const days = (x: unknown): string => (Number(x) === 1 ? '1 dia' : `${v(x)} dias`)
 const greeting = (p: NotificationPayload) => `Olá, ${v(p.recipientName ?? p.studentName, 'tudo bem?')}`
 const sig = (p: NotificationPayload) => `${v(p.schoolName, 'Sua escola')}\n(esta mensagem foi enviada pelo Sonorum)`
 
-// CTA de pagamento PIX — renderizado só quando a cobrança tem link (payUrl).
+// Botão de pagamento Pix, só quando a cobrança tem link (payUrl).
 const payButton = (p: NotificationPayload): string =>
   p.payUrl
-    ? `<div style="margin:20px 0"><a href="${v(p.payUrl)}" style="display:inline-block;background:#25463c;color:#fff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:10px">Pagar com PIX</a></div>`
+    ? `<div style="margin:20px 0"><a href="${v(p.payUrl)}" style="display:inline-block;background:#25463c;color:#fff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:10px">Pagar com Pix</a></div>`
     : ''
-const payLineText = (p: NotificationPayload): string => (p.payUrl ? `\n💳 Pague com PIX: ${v(p.payUrl)}\n` : '')
-const payLineWa = (p: NotificationPayload): string => (p.payUrl ? `\n\n💳 *Pague com PIX:*\n${v(p.payUrl)}` : '')
+const payLineText = (p: NotificationPayload): string => (p.payUrl ? `\n💳 Pague com Pix: ${v(p.payUrl)}\n` : '')
+const payLineWa = (p: NotificationPayload): string => (p.payUrl ? `\n\n💳 *Pague com Pix:*\n${v(p.payUrl)}` : '')
 
 // Wrapper HTML mínimo (logo da escola entra se Premium → branding nativo).
 function htmlWrap(p: NotificationPayload, inner: string): string {
@@ -64,18 +66,18 @@ const BASE_TEMPLATES: Record<NotificationEvent, Template> = {
   },
 
   'charge.overdue': {
-    subject: (p) => `Sua cobrança de ${money(p.amount)} venceu`,
+    subject: (p) => `Sua cobrança de ${money(p.amount)} está atrasada`,
     email: (p) => {
-      const text = `${greeting(p)}\n\nIdentificamos que a cobrança abaixo está vencida:\n• Valor: ${money(p.amount)}\n• Vencimento: ${v(p.dueDate)}${payLineText(p)}\nSe já pagou, desconsidere. Em caso de dúvida, fale com ${v(p.schoolName)}.\n\n${sig(p)}`
-      return { text, html: htmlWrap(p, `<p>${greeting(p)}</p><p>Identificamos que a cobrança abaixo está <strong style="color:#DC2626">vencida</strong>:</p><ul><li>Valor: <strong>${money(p.amount)}</strong></li><li>Vencimento: <strong>${v(p.dueDate)}</strong></li></ul>${payButton(p)}<p style="color:#6B7480">Se já pagou, desconsidere. Em caso de dúvida, fale com ${v(p.schoolName)}.</p>`) }
+      const text = `${greeting(p)}\n\nIdentificamos que a cobrança abaixo está atrasada:\n• Valor: ${money(p.amount)}\n• Vencimento: ${v(p.dueDate)}${payLineText(p)}\nSe já pagou, desconsidere. Em caso de dúvida, fale com ${v(p.schoolName)}.\n\n${sig(p)}`
+      return { text, html: htmlWrap(p, `<p>${greeting(p)}</p><p>Identificamos que a cobrança abaixo está <strong style="color:#DC2626">atrasada</strong>:</p><ul><li>Valor: <strong>${money(p.amount)}</strong></li><li>Vencimento: <strong>${v(p.dueDate)}</strong></li></ul>${payButton(p)}<p style="color:#6B7480">Se já pagou, desconsidere. Em caso de dúvida, fale com ${v(p.schoolName)}.</p>`) }
     },
-    whatsapp: (p) => `${greeting(p)}\n\n⚠️ Sua cobrança de ${v(p.schoolName)} está *vencida*:\n💰 ${money(p.amount)}\n📅 ${v(p.dueDate)}${payLineWa(p)}`,
+    whatsapp: (p) => `${greeting(p)}\n\n⚠️ Sua cobrança de ${v(p.schoolName)} está *atrasada*:\n💰 ${money(p.amount)}\n📅 ${v(p.dueDate)}${payLineWa(p)}`,
   },
 
   'charge.paid': {
     subject: (p) => `Recebemos seu pagamento de ${money(p.amount)}`,
     email: (p) => {
-      const text = `${greeting(p)}\n\nRecebemos o pagamento da mensalidade de ${money(p.amount)}. Obrigado!\n\n${sig(p)}`
+      const text = `${greeting(p)}\n\nRecebemos seu pagamento de ${money(p.amount)}. Obrigado!\n\n${sig(p)}`
       return { text, html: htmlWrap(p, `<p>${greeting(p)}</p><p>✅ Recebemos seu pagamento de <strong>${money(p.amount)}</strong>. Obrigado!</p>${p.paymentMethod ? `<p style="color:#6B7480">Método: ${v(p.paymentMethod)}</p>` : ''}`) }
     },
     whatsapp: (p) => `${greeting(p)}\n\n✅ Pagamento de *${money(p.amount)}* recebido. Obrigado! — ${v(p.schoolName)}`,
@@ -121,11 +123,11 @@ const BASE_TEMPLATES: Record<NotificationEvent, Template> = {
     subject: (p) => `Relatório da aula${p.lessonDate ? ` de ${v(p.lessonDate)}` : ''}`,
     email: (p) => {
       const skills = `\n  Técnica ${scoreText(p.technique)}\n  Teoria ${scoreText(p.theory)}\n  Repertório ${scoreText(p.repertoire)}\n  Dedicação ${scoreText(p.practice)}`
-      const text = `${greeting(p)}\n\nRelatório da sua aula${p.lessonDate ? ` de ${v(p.lessonDate)}` : ''}:${p.lessonTitle ? `\n${v(p.lessonTitle)}` : ''}\n• Avaliação: ${skills}${p.currentSong ? `\n• Música: ${v(p.currentSong)}` : ''}${p.bpm ? `\n• BPM: ${v(p.bpm)}` : ''}${p.notes ? `\n\nObservações: ${v(p.notes)}` : ''}${p.reportUrl ? `\n\n📄 Ver relatório completo: ${v(p.reportUrl)}` : ''}\n\n${sig(p)}`
+      const text = `${greeting(p)}\n\nRelatório da sua aula${p.lessonDate ? ` de ${v(p.lessonDate)}` : ''}:${p.lessonTitle ? `\n${v(p.lessonTitle)}` : ''}\n• Avaliação: ${skills}${p.currentSong ? `\n• Música: ${v(p.currentSong)}` : ''}${p.bpm ? `\n• BPM: ${v(p.bpm)}` : ''}${p.notes ? `\n\nRecado do professor: ${v(p.notes)}` : ''}${p.reportUrl ? `\n\n📄 Ver relatório completo: ${v(p.reportUrl)}` : ''}\n\n${sig(p)}`
       const reportBtn = p.reportUrl
         ? `<div style="margin:18px 0"><a href="${v(p.reportUrl)}" style="display:inline-block;background:#25463c;color:#fff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:10px">Ver relatório completo</a></div>`
         : ''
-      const html = htmlWrap(p, `<p>${greeting(p)}</p><p>Segue o relatório da sua aula${p.lessonDate ? ` de <strong>${v(p.lessonDate)}</strong>` : ''}.</p>${p.lessonTitle ? `<p style="margin:18px 0 0;font-size:16px;font-weight:600">${v(p.lessonTitle)}</p>` : ''}<ul><li>Técnica: <strong>${scoreText(p.technique)}</strong></li><li>Teoria: <strong>${scoreText(p.theory)}</strong></li><li>Repertório: <strong>${scoreText(p.repertoire)}</strong></li><li>Dedicação: <strong>${scoreText(p.practice)}</strong></li>${p.currentSong ? `<li>Música atual: ${v(p.currentSong)}</li>` : ''}${p.bpm ? `<li>BPM: ${v(p.bpm)}</li>` : ''}</ul>${p.notes ? `<p style="margin-top:12px"><strong>Observações:</strong> ${v(p.notes)}</p>` : ''}${reportBtn}`)
+      const html = htmlWrap(p, `<p>${greeting(p)}</p><p>Segue o relatório da sua aula${p.lessonDate ? ` de <strong>${v(p.lessonDate)}</strong>` : ''}.</p>${p.lessonTitle ? `<p style="margin:18px 0 0;font-size:16px;font-weight:600">${v(p.lessonTitle)}</p>` : ''}<ul><li>Técnica: <strong>${scoreText(p.technique)}</strong></li><li>Teoria: <strong>${scoreText(p.theory)}</strong></li><li>Repertório: <strong>${scoreText(p.repertoire)}</strong></li><li>Dedicação: <strong>${scoreText(p.practice)}</strong></li>${p.currentSong ? `<li>Música atual: ${v(p.currentSong)}</li>` : ''}${p.bpm ? `<li>BPM: ${v(p.bpm)}</li>` : ''}</ul>${p.notes ? `<p style="margin-top:12px"><strong>Recado do professor:</strong> ${v(p.notes)}</p>` : ''}${reportBtn}`)
       return { html, text }
     },
     whatsapp: (p) => `${greeting(p)} 🎵\n\n*Relatório da aula*${p.lessonDate ? ` (${v(p.lessonDate)})` : ''}:\n• Técnica ${scoreText(p.technique)}\n• Teoria ${scoreText(p.theory)}\n• Repertório ${scoreText(p.repertoire)}\n• Dedicação ${scoreText(p.practice)}${p.currentSong ? `\n• Música: ${v(p.currentSong)}` : ''}${p.bpm ? `\n• BPM: ${v(p.bpm)}` : ''}${p.reportUrl ? `\n\n📄 ${v(p.reportUrl)}` : ''}\n\n${sig(p)}`,

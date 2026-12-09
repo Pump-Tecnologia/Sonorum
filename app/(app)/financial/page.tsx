@@ -9,14 +9,13 @@ import { ExternalLink } from '@/components/ds/ExternalLink'
 import { IconChevronLeft, IconChevronRight } from '@/components/ds/icons'
 import { InfoButton } from '@/components/ds/InfoButton'
 import { MoreMenu } from '@/components/ds/MoreMenu'
-import { PlainSubmit } from '@/components/ds/PlainSubmit'
 import dsStyles from '@/components/ds/ds.module.css'
 import { ChargeCreator, type StudentPlanOption } from '@/components/financial/ChargeCreator'
 import { ChargeStatusForm } from '@/components/financial/ChargeStatusForm'
+import { GenerateMonthForm } from '@/components/financial/GenerateMonthForm'
 import styles from '@/components/financial/financial.module.css'
 import { WhatsAppNotifyButton } from '@/components/notifications/WhatsAppNotifyButton'
 import { FinanceToggle, MoneyValue } from '@/components/ui/FinanceVisibility'
-import { generateMonthlyCharges } from '@/lib/actions/charges'
 import { notifyCharge } from '@/lib/actions/notifications'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
@@ -99,6 +98,7 @@ export default async function FinancialPage({
     supabase
       .from('charges')
       .select('id, amount, early_pay_amount, paid_amount, due_date, status, description, student_id, enrollment:enrollments(student_id, student:users(name), plan:plans(name))')
+      .eq('school_id', schoolId)
       .gte('due_date', range.start)
       .lte('due_date', range.end)
       .order('due_date'),
@@ -147,7 +147,7 @@ export default async function FinancialPage({
     else if (eff === 'pending') pending += amt
   }
 
-  // Inadimplência global: agrupa cobranças vencidas (todos os meses) por aluno.
+  // Inadimplência global: agrupa cobranças atrasadas (todos os meses) por aluno.
   type OpenRow = { amount: number; due_date: string; status: string; student_id: string | null; enrollment: { student_id: string | null } | null }
   type Debtor = { id: string; name: string; total: number; count: number; oldest: string }
   const debtorsMap = new Map<string, Debtor>()
@@ -192,7 +192,7 @@ export default async function FinancialPage({
           <p className={styles.statValue}><MoneyValue value={pending} /></p>
         </div>
         <div className={`${styles.stat} ${styles.statOverdue}`}>
-          <p className={styles.statLabel}>Em atraso</p>
+          <p className={styles.statLabel}>Atrasado</p>
           <p className={styles.statValue}><MoneyValue value={overdue} /></p>
         </div>
       </div>
@@ -203,7 +203,7 @@ export default async function FinancialPage({
           <div className={styles.panelHead}>
             <div className={styles.titleRow}>
               <h2 id="charges-title" className={styles.panelTitle}>Cobranças do mês</h2>
-              <InfoButton label="Sobre as cobranças do mês">Lembrar envia o lembrete da cobrança ao aluno por e-mail e WhatsApp.</InfoButton>
+              <InfoButton label="Sobre as cobranças do mês">Lembrar prepara o aviso da cobrança com o link de pagamento. Ele vai por e-mail se o aluno ligou os avisos por e-mail, e pelo WhatsApp se ele tem telefone cadastrado.</InfoButton>
             </div>
             {charges.length > 0 && <p className={styles.panelHint}>{charges.length} {charges.length === 1 ? 'cobrança' : 'cobranças'}</p>}
           </div>
@@ -220,7 +220,7 @@ export default async function FinancialPage({
                 const payUrl = `${base}/pagar/${c.id}`
                 const dueLabel = new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR')
                 const phone = sid ? studentPhone.get(sid) : null
-                const waMsg = `Olá ${name}! Cobrança de ${planOrDesc}, vence em ${dueLabel}. Pague pelo PIX: ${payUrl}`
+                const waMsg = `Olá ${name}! Cobrança de ${planOrDesc}, vence em ${dueLabel}. Pague pelo Pix: ${payUrl}`
                 const waUrl = waLink(phone, waMsg)
                 const payable = c.status !== 'paid' && c.status !== 'cancelled'
                 const showMenu = payable && hasPix
@@ -252,6 +252,8 @@ export default async function FinancialPage({
                           hidden={{ chargeId: c.id, kind: eff === 'overdue' ? 'charge.overdue' : 'charge.due_soon' }}
                           label="Lembrar"
                           className={styles.remind}
+                          formClassName={styles.remindForm}
+                          feedbackClassName={styles.remindNote}
                         />
                       )}
                       {showMenu && (
@@ -259,7 +261,7 @@ export default async function FinancialPage({
                           {waUrl && (
                             <ExternalLink href={waUrl} className={styles.menuLink}>Enviar no WhatsApp</ExternalLink>
                           )}
-                          <CopyButton value={payUrl} label="Copiar link de pagamento" className={dsStyles.menuItem} />
+                          <CopyButton value={payUrl} label="Copiar link de pagamento" className={dsStyles.menuItem} failClassName={styles.copyFail} showValueOnFail />
                         </MoreMenu>
                       )}
                     </div>
@@ -278,10 +280,7 @@ export default async function FinancialPage({
                 <h2 id="new-charge-title" className={styles.panelTitle}>Nova cobrança</h2>
                 <InfoButton label="Sobre a nova cobrança">Gerar o mês inteiro cria as cobranças deste mês para todos os alunos com plano.</InfoButton>
               </div>
-              <form action={generateMonthlyCharges}>
-                <input type="hidden" name="month" value={month} />
-                <PlainSubmit className={styles.bulk} pendingLabel="Gerando…">Gerar o mês inteiro</PlainSubmit>
-              </form>
+              <GenerateMonthForm key={month} month={month} />
             </div>
             {!hasPix && (
               <p className={`${styles.warn} ${styles.spaced}`}>
@@ -291,14 +290,14 @@ export default async function FinancialPage({
             <ChargeCreator students={studentOptions} defaultDue={dueDefault} />
           </section>
 
-          {/* Em atraso (todos os meses) */}
+          {/* Cobranças atrasadas (todos os meses) */}
           <section className={styles.panel} aria-labelledby="debtors-title">
             <div className={styles.panelHead}>
-              <h2 id="debtors-title" className={styles.panelTitle}>Em atraso</h2>
+              <h2 id="debtors-title" className={styles.panelTitle}>Cobranças atrasadas</h2>
               {debtors.length > 0 && <span className={styles.debtTotal}><MoneyValue value={overdueTotal} /></span>}
             </div>
             {debtors.length === 0 ? (
-              <p className={styles.empty}>Ninguém em atraso.</p>
+              <p className={styles.empty}>Nenhuma cobrança atrasada.</p>
             ) : (
               <div>
                 {debtors.map((d) => (
@@ -308,7 +307,7 @@ export default async function FinancialPage({
                       <div className={styles.whoText}>
                         <Link href={`/admin/students/${d.id}`} className={`${styles.name} ${styles.nameLink}`}>{d.name}</Link>
                         <span className={styles.meta}>
-                          {d.count} {d.count === 1 ? 'cobrança em aberto' : 'cobranças em aberto'} desde {dayMonth(d.oldest)}
+                          {d.count} {d.count === 1 ? 'cobrança atrasada' : 'cobranças atrasadas'} desde {dayMonth(d.oldest)}
                         </span>
                       </div>
                     </div>

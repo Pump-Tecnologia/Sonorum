@@ -1,13 +1,18 @@
 'use client'
 
-import { useActionState, useEffect, useRef } from 'react'
+import { useActionState } from 'react'
 
 import { buttonClass } from '@/components/ds/buttonClass'
 import type { NotifyActionState } from '@/lib/actions/notifications'
-
-const initial: NotifyActionState = { ok: false }
+import { cn } from '@/lib/cn'
 
 type Action = (prev: NotifyActionState, formData: FormData) => Promise<NotifyActionState>
+type WaLink = NonNullable<NotifyActionState['whatsappLinks']>[number]
+
+// Estado do botão: o retorno do servidor e o que aconteceu com o WhatsApp no navegador.
+type ButtonState = NotifyActionState & { opened?: number; blocked?: WaLink[] }
+
+const initial: ButtonState = { ok: false }
 
 interface Props {
   action: Action
@@ -15,24 +20,58 @@ interface Props {
   label?: string
   className?: string
   title?: string
+  /** Layout do form (o padrão empilha o botão e o retorno, alinhados à direita). */
+  formClassName?: string
+  /** Estilo do retorno (enviado, por qual canal ou por que não). */
+  feedbackClassName?: string
 }
 
-// Submete a server action e, ao receber whatsappLinks, abre cada link em uma
-// nova aba (WhatsApp Web/App). O envio do log fica no servidor.
-export function WhatsAppNotifyButton({ action, hidden, label = 'Lembrar via WhatsApp', className, title }: Props) {
-  const [state, formAction, pending] = useActionState(action, initial)
-  const lastHandled = useRef<NotifyActionState | null>(null)
+// Abre cada conversa do WhatsApp numa aba nova. Sem "noopener" para saber se o
+// navegador barrou a janela; o vínculo com esta página é cortado logo em seguida.
+function openWhatsApp(links: WaLink[]): WaLink[] {
+  const blocked: WaLink[] = []
+  for (const link of links) {
+    const tab = window.open(link.url, '_blank')
+    if (tab) tab.opener = null
+    else blocked.push(link)
+  }
+  return blocked
+}
 
-  useEffect(() => {
-    if (state === lastHandled.current) return
-    lastHandled.current = state
-    if (state.ok && state.whatsappLinks?.length) {
-      for (const l of state.whatsappLinks) window.open(l.url, '_blank', 'noopener,noreferrer')
-    }
-  }, [state])
+function openLabel(link: WaLink, total: number): string {
+  if (total === 1) return 'Abrir WhatsApp'
+  return link.to === 'responsável' ? 'Abrir WhatsApp do responsável' : 'Abrir WhatsApp do aluno'
+}
+
+// Envia o aviso pela server action e conta o que aconteceu: enviado por e-mail,
+// pelo WhatsApp, ou por que nada saiu. Quando o aviso vai pelo link do WhatsApp,
+// abre a conversa com a mensagem pronta; se o navegador barrar, mostra o link.
+export function WhatsAppNotifyButton({
+  action,
+  hidden,
+  label = 'Lembrar via WhatsApp',
+  className,
+  title,
+  formClassName,
+  feedbackClassName,
+}: Props) {
+  const [state, formAction, pending] = useActionState<ButtonState, FormData>(async (prev, formData) => {
+    const result = await action(prev, formData)
+    const links = result.whatsappLinks ?? []
+    if (!result.ok || links.length === 0) return result
+    const blocked = openWhatsApp(links)
+    return { ...result, opened: links.length - blocked.length, blocked }
+  }, initial)
+
+  const blocked = state.blocked ?? []
+  const sentences = [
+    state.ok ? state.message : null,
+    state.opened ? 'WhatsApp aberto com a mensagem pronta.' : null,
+    blocked.length > 0 ? 'O navegador bloqueou a janela do WhatsApp.' : null,
+  ].filter(Boolean)
 
   return (
-    <form action={formAction} className="inline-flex">
+    <form action={formAction} className={formClassName ?? 'inline-flex max-w-full flex-col items-end gap-1'}>
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -48,7 +87,27 @@ export function WhatsAppNotifyButton({ action, hidden, label = 'Lembrar via What
         </svg>
         {pending ? 'Enviando…' : label}
       </button>
-      {state.error && <span className="sn-error ml-2" role="alert">{state.error}</span>}
+      {!pending && state.error && (
+        <p className={cn('sn-error max-w-64 text-right text-xs leading-snug', feedbackClassName)} role="alert">
+          {state.error}
+        </p>
+      )}
+      {!pending && state.ok && (sentences.length > 0 || blocked.length > 0) && (
+        <p className={cn('m-0 max-w-64 text-right text-xs leading-snug text-(--sn-text-muted)', feedbackClassName)} role="status">
+          {sentences.join(' ')}
+          {blocked.map((link) => (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-1 font-semibold text-(--sn-ink) underline underline-offset-2"
+            >
+              {openLabel(link, blocked.length)}
+            </a>
+          ))}
+        </p>
+      )}
     </form>
   )
 }

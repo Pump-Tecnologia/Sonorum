@@ -2,18 +2,17 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { Avatar } from '@/components/ds/Avatar'
-import { LinkButton, SubmitButton } from '@/components/ds/Button'
-import { Field, Textarea } from '@/components/ds/Field'
+import { LinkButton } from '@/components/ds/Button'
 import { IconArrowLeft, IconRepeat } from '@/components/ds/icons'
 import { StatusPill } from '@/components/ds/StatusPill'
 import { LiveActionCard, ScheduleDisclosure, TodayPlan } from '@/components/schedule/LessonLivePhase'
+import { LessonNotesForm } from '@/components/schedule/LessonNotesForm'
 import { LessonPlanEditor, type AttachedResource } from '@/components/schedule/LessonPlanEditor'
 import { LessonReportForm } from '@/components/schedule/LessonReportForm'
 import { LessonScheduleForm } from '@/components/schedule/LessonScheduleForm'
 import { LessonTemplateBar, type TemplateOption } from '@/components/schedule/LessonTemplateBar'
 import { PlannerTabs, type PlannerTab } from '@/components/schedule/PlannerTabs'
 import styles from '@/components/schedule/planner.module.css'
-import { updateLesson } from '@/lib/actions/lessons'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
 import { instrumentTone } from '@/lib/constants/instrument-tone'
@@ -22,11 +21,11 @@ import { lessonStatus } from '@/lib/constants/lessons'
 import { readPlanContent } from '@/lib/lesson-plan'
 import { appBaseUrl } from '@/lib/payments'
 import { listActiveTeachers } from '@/lib/queries/teachers'
+import { lessonRangeText } from '@/lib/schedule/lesson-text'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Aula' }
 
-const TZ = 'America/Sao_Paulo'
 const DONE_STATUSES: ReadonlyArray<string> = ['completed', 'late', 'missed']
 
 // Decide em qual fase abrir: em andamento / na janela / aguardando presença → Aula;
@@ -35,13 +34,6 @@ function computeDefaultTab(status: string, hasStarted: boolean, isLive: boolean)
   if (status === 'in_progress' || isLive || (status === 'scheduled' && hasStarted)) return 'live'
   if (DONE_STATUSES.includes(status)) return 'evaluate'
   return 'plan'
-}
-
-/** "segunda-feira, 23 de novembro, 09:00 às 09:50" (como no detalhe da agenda). */
-function formatWhen(start: string, end: string | null): string {
-  const day = new Date(start).toLocaleDateString('pt-BR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' })
-  const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })
-  return `${day}, ${time(start)}${end ? ` às ${time(end)}` : ''}`
 }
 
 /** Instrumento do aluno (jsonb pode ser string ou array) → string única. */
@@ -162,7 +154,11 @@ export default async function PlannerPage({ params }: { params: Promise<{ id: st
       </div>
       <div className={styles.liveMain}>
         <TodayPlan goals={lesson.goals} blueprint={blueprint} content={planContent} attached={editorAttached} />
-        <ScheduleDisclosure lessonId={lesson.id} inSeries={Boolean(lesson.series_id)}>
+        <ScheduleDisclosure
+          lessonId={lesson.id}
+          inSeries={Boolean(lesson.series_id)}
+          canCancelSeries={lesson.status === 'scheduled' && !hasStarted}
+        >
           <LessonScheduleForm
             lessonId={lesson.id}
             startDatetime={lesson.start_datetime}
@@ -201,16 +197,7 @@ export default async function PlannerPage({ params }: { params: Promise<{ id: st
         <div className={styles.panelHead}>
           <h2 id="notes-title" className={styles.panelTitle}>Recado e anotações</h2>
         </div>
-        <form action={updateLesson} className={styles.notesForm}>
-          <input type="hidden" name="lessonId" value={lesson.id} />
-          <Field label="Recado para o aluno" htmlFor="notes">
-            <Textarea id="notes" name="notes" defaultValue={lesson.notes ?? ''} rows={4} />
-          </Field>
-          <Field label="Notas da equipe (o aluno não vê)" htmlFor="private_notes">
-            <Textarea id="private_notes" name="private_notes" defaultValue={privateNotes ?? ''} rows={4} />
-          </Field>
-          <SubmitButton pendingLabel="Salvando…">Salvar anotações</SubmitButton>
-        </form>
+        <LessonNotesForm lessonId={lesson.id} notes={lesson.notes ?? ''} privateNotes={privateNotes ?? ''} />
       </section>
     </div>
   )
@@ -238,7 +225,7 @@ export default async function PlannerPage({ params }: { params: Promise<{ id: st
         <div className={styles.heroWho}>
           <Avatar name={studentName} tone={instrumentTone(student?.instrument)} className={styles.heroAvatar} />
           <div>
-            <p className={styles.when}>{formatWhen(lesson.start_datetime, lesson.end_datetime)}</p>
+            <p className={styles.when}>{lessonRangeText(lesson.start_datetime, lesson.end_datetime)}</p>
             <h1 id="lesson-student" className={styles.heroName}>{studentName}</h1>
             <div className={styles.heroMeta}>
               <StatusPill tone={status.tone}>{status.label}</StatusPill>
