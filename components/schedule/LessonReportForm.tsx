@@ -27,6 +27,12 @@ interface ReportData {
 
 const initial: NotifyActionState = { ok: false }
 
+// Só diz "enviado" quando algum envio automático saiu de fato.
+function savedMessage(canSend: boolean, delivered: number | undefined): string {
+  if (!canSend) return 'Relatório salvo'
+  return delivered ? 'Salvo e enviado' : 'Relatório salvo, sem envio automático'
+}
+
 // Relatório de desempenho (aba Avaliar). Salvar = salvar + (planos pagos) enviar
 // por e-mail / WhatsApp oficial. Como a API oficial pode não estar ligada, há
 // sempre o botão MANUAL de WhatsApp (clique direto → wa.me com o link da página
@@ -51,7 +57,9 @@ export function LessonReportForm({
   const waUrl = waLink(studentPhone, `Olá ${studentName}! Segue o relatório da sua aula: ${reportUrl}`)
 
   return (
-    <form action={action}>
+    // O React limpa o formulário depois da action, inclusive com erro: sem isto,
+    // uma falha ao salvar apagaria notas, música e BPM digitados.
+    <form action={action} onReset={(event) => event.preventDefault()}>
       <input type="hidden" name="lessonId" value={lessonId} />
 
       <div className={styles.scores}>
@@ -103,7 +111,7 @@ export function LessonReportForm({
             O botão do WhatsApp abaixo manda pelo seu próprio WhatsApp.
           </InfoButton>
         )}
-        {state.ok && !pending && <p className={styles.ok} role="status">{canSend ? 'Salvo e enviado' : 'Relatório salvo'}</p>}
+        {state.ok && !pending && <p className={styles.ok} role="status">{savedMessage(canSend, state.delivered)}</p>}
         {state.error && !pending && <p className={styles.bad} role="alert">{state.error}</p>}
       </div>
 

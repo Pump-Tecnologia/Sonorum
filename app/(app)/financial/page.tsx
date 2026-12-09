@@ -59,14 +59,14 @@ export default async function FinancialPage({
         />
         <LockedFeatureCard
           title="Financeiro e cobranças"
-          subtitle="Automatize a gestão de mensalidades da sua escola"
-          description="Controle com facilidade quem pagou, quem está pendente e quem está inadimplente. Emita cobranças via Pix e Boletos com baixa automática, envie lembretes por WhatsApp e tenha total visibilidade da saúde financeira do seu negócio."
+          subtitle="Organize as mensalidades da sua escola"
+          description="Acompanhe quem pagou, quem está pendente e quem está atrasado. Gere as cobranças do mês, receba pelo Pix da escola e lembre o aluno pelo WhatsApp ou por e-mail."
           benefits={[
-            'Emissão de Pix (QR Code e Copia e Cola) e boletos automatizados via Asaas',
-            'Baixa automática do pagamento no sistema assim que o aluno pagar',
-            'Disparo de lembretes e mensagens de cobrança para WhatsApp e E-mail',
-            'Visão em tempo real de faturamento pago, pendente e inadimplência total',
-            'Descontos automáticos de pontualidade e regras personalizadas por aluno',
+            'Cobranças do mês geradas a partir das matrículas, com Pix copia e cola e QR Code',
+            'Página de pagamento para o aluno pagar direto no Pix da escola',
+            'Lembretes de vencimento pelo WhatsApp e por e-mail',
+            'Visão do mês com o que foi pago, o que está pendente e o que está atrasado',
+            'Desconto de pontualidade para quem paga até o vencimento',
           ]}
           planRequirement="Disponível a partir do plano Solo (R$ 49,90/mês) ou Profissional (R$ 99/mês)."
           isExpired={plan.isExpired}

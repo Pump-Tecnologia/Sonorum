@@ -48,7 +48,7 @@ export function CreateStudentForm({ teachers }: { teachers: { id: string; name: 
             <Input id="email" name="email" type="email" autoComplete="off" required />
           </Field>
           <Field label="Telefone" htmlFor="phone" error={fe.phone}>
-            <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="off" />
+            <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={20} />
           </Field>
           <Field label="Contato do responsável" htmlFor="parentContact" error={fe.parentContact}>
             <Input id="parentContact" name="parentContact" autoComplete="off" />

@@ -8,6 +8,7 @@ import { Field, FieldRow, FormAlert, Input, Select, Textarea } from '@/component
 import dsStyles from '@/components/ds/ds.module.css'
 import { RECURRENCE_PRESETS } from '@/lib/constants/recurrence'
 import { createLesson, type LessonActionState } from '@/lib/actions/lessons'
+import { addHours, seedLessonRange } from '@/lib/schedule/new-lesson-range'
 
 export interface Person { id: string; name: string }
 
@@ -15,20 +16,6 @@ const INITIAL: LessonActionState = { ok: false }
 
 // Duração padrão de uma aula. Ao escolher o início, o fim é preenchido sozinho.
 const DEFAULT_LESSON_HOURS = 1
-
-function toLocalInput(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-// Recebe "YYYY-MM-DDTHH:mm" (datetime-local) e devolve +N horas no mesmo formato.
-function addHours(value: string, hours: number): string {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  d.setHours(d.getHours() + hours)
-  return toLocalInput(d)
-}
 
 interface NewLessonDialogProps {
   open: boolean
@@ -47,9 +34,9 @@ interface NewLessonDialogProps {
  * então o rascunho sempre começa limpo, semeado com o intervalo escolhido.
  */
 export function NewLessonDialog({ open, range, students, teachers, rooms, role, userId, onClose, onCreated }: NewLessonDialogProps) {
-  const initialStart = range?.start?.slice(0, 16) ?? ''
-  const [start, setStart] = useState(initialStart)
-  const [end, setEnd] = useState(range?.end?.slice(0, 16) || addHours(initialStart, DEFAULT_LESSON_HOURS))
+  const seeded = seedLessonRange(range, DEFAULT_LESSON_HOURS)
+  const [start, setStart] = useState(seeded.start)
+  const [end, setEnd] = useState(seeded.end)
   const [draft, setDraft] = useState({ studentId: '', teacherId: '', roomId: '', title: 'Aula', notes: '', recurrence: 'none' })
   const [state, action] = useActionState(createLesson, INITIAL)
 
@@ -81,7 +68,7 @@ export function NewLessonDialog({ open, range, students, teachers, rooms, role, 
             label="Professor"
             htmlFor="teacherId"
             error={state.fieldErrors?.teacherId}
-            hint={teachers.length === 0 ? 'Cadastre um professor antes de criar aulas.' : undefined}
+            hint={teachers.length === 0 ? 'Nenhum professor ativo. Se você dá aula, ative “Também dou aula” no seu Perfil.' : undefined}
           >
             <Select id="teacherId" name="teacherId" required value={draft.teacherId} onChange={set('teacherId')} invalid={!!state.fieldErrors?.teacherId}>
               <option value="" disabled>Selecione…</option>

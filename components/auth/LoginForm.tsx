@@ -15,11 +15,13 @@ export function LoginForm({ next }: { next?: string }) {
   const [state, action] = useActionState(signIn, initial)
   const fe = state.fieldErrors ?? {}
 
+  // O React limpa o form ao fim de cada action, inclusive com erro: sem o
+  // guarda, errar a senha apagaria também o e-mail digitado.
   return (
-    <form action={action} className={styles.form}>
+    <form action={action} onReset={(event) => event.preventDefault()} className={styles.form}>
       {next && <input type="hidden" name="next" value={next} />}
 
-      {state.error && <p className={styles.alert}>{state.error}</p>}
+      {state.error && <p className={styles.alert} role="alert">{state.error}</p>}
 
       <AuthField label="E-mail" htmlFor="email" error={fe.email}>
         <AuthInput

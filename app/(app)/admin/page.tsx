@@ -14,6 +14,7 @@ import { dayRange, monthRange } from '@/lib/format'
 import { dateInBR, greetingInBR, hourInBR, longDateInBR } from '@/lib/timezone'
 import { listActiveTeachers } from '@/lib/queries/teachers'
 import { createClient } from '@/lib/supabase/server'
+import { reportScoreAverage } from '@/lib/reports/scores'
 
 export const metadata = { title: 'Início' }
 
@@ -122,8 +123,9 @@ export default async function AdminDashboard() {
     if (l.status === 'completed' || l.status === 'late') e.completed++
     if (l.student_id) e.students.add(l.student_id)
     const rep = Array.isArray(l.lesson_reports) ? l.lesson_reports[0] : l.lesson_reports
-    if (rep) {
-      e.scoreSum += (rep.technique_score + rep.theory_score + rep.repertoire_score + rep.practice_score) / 4
+    const repAvg = rep ? reportScoreAverage(rep) : null
+    if (repAvg !== null) {
+      e.scoreSum += repAvg
       e.scoreCount++
     }
     tStats.set(l.teacher_id, e)

@@ -16,7 +16,7 @@ import { planLimitMessage, studentCount } from '@/lib/plan-limit-messages'
 const createStudentSchema = z.object({
   name: z.string().min(2, 'Informe o nome').max(255),
   email: z.string().email('E-mail inválido').max(255),
-  phone: z.string().max(20).optional(),
+  phone: z.string().max(20, 'Use no máximo 20 caracteres').optional(),
   parentContact: z.string().max(255).optional(),
   instrumentCategory: z.string().max(255).optional(),
   instrument: z.string().optional(),

@@ -7,6 +7,9 @@ import { redirect } from 'next/navigation'
 import { subscriptionCheckout } from '@/lib/actions/billing'
 import { PAID_PLANS_ENABLED, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constants/plans'
 import { safeInternalRedirect } from '@/lib/auth/redirects'
+import { copyCatalogToSchool } from '@/lib/resources/catalog'
+import { isDuplicateEmailError } from '@/lib/users/duplicate-email'
+import { updatePasswordErrorMessage } from '@/lib/auth/password-errors'
 import { clientIp, rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/security/rate-limit'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 
@@ -109,7 +112,7 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   if (userError || !created.user) {
     // Rollback da escola órfã.
     await admin.from('schools').delete().eq('id', schoolId)
-    const dup = /already registered|exists/i.test(userError?.message ?? '')
+    const dup = isDuplicateEmailError(userError)
     return {
       ok: false,
       fieldErrors: dup ? { email: 'Este e-mail já está cadastrado.' } : undefined,
@@ -130,20 +133,27 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
     return { ok: false, error: 'Não foi possível finalizar o cadastro. Tente novamente.' }
   }
 
-  // 3.1. Planos Solo/Solo Essencial/Solo Pro são "escola de 1 pessoa só": o
-  //      admin já nasce também como professor (linha em public.teachers), sem
-  //      precisar do toggle manual em /profile. Se o vínculo falhar, desfaz a
-  //      criação inteira para não entregar uma conta Solo incompleta.
-  if (isSoloPlanId(intendedPlan)) {
-    const { error: teacherError } = await admin
-      .from('teachers')
-      .insert({ user_id: created.user.id, school_id: schoolId, status: 'active' })
-    if (teacherError) {
-      await admin.auth.admin.deleteUser(created.user.id)
-      await admin.from('schools').delete().eq('id', schoolId)
-      return { ok: false, error: 'Não foi possível finalizar a configuração do plano Solo. Tente novamente.' }
-    }
+  // 3.1. Toda conta nasce num plano de 1 professor (Essencial ou Solo
+  //      Essencial), em que quem dá aula é o próprio admin e não existe a tela
+  //      de Professores. Por isso o admin já nasce professor (linha em
+  //      public.teachers); sem isso a escola não consegue marcar a primeira
+  //      aula. Se o vínculo falhar, desfaz a criação inteira para não entregar
+  //      uma conta incompleta. Quem não dá aula desliga em Perfil.
+  const { error: teacherError } = await admin
+    .from('teachers')
+    .insert({ user_id: created.user.id, school_id: schoolId, status: 'active' })
+  if (teacherError) {
+    await admin.auth.admin.deleteUser(created.user.id)
+    await admin.from('schools').delete().eq('id', schoolId)
+    return { ok: false, error: 'Não foi possível finalizar o cadastro. Tente novamente.' }
   }
+
+  // 3.2. A escola nasce com a biblioteca de recursos do catálogo, como as
+  //      criadas pelo superadmin. Falha aqui não impede o cadastro: o botão
+  //      "Restaurar biblioteca" copia de novo.
+  await copyCatalogToSchool(schoolId).catch((err: unknown) => {
+    console.error('[cadastro] não copiou o catálogo', schoolId, err)
+  })
 
   // 4. Loga o admin recém-criado (seta cookies de sessão).
   const supabase = await createClient()
@@ -213,7 +223,7 @@ export async function updatePassword(
 
   const supabase = await createClient()
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
-  if (error) return { ok: false, error: 'Link expirado ou inválido. Solicite um novo.' }
+  if (error) return { ok: false, error: updatePasswordErrorMessage(error) }
 
   redirect('/dashboard')
 }

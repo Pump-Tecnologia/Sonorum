@@ -20,17 +20,18 @@ export type LessonActionState = {
 
 const RECURRENCE_PRESET_KEYS = Object.keys(RECURRENCE_PRESETS) as [keyof typeof RECURRENCE_PRESETS, ...Array<keyof typeof RECURRENCE_PRESETS>]
 
+// z.union([a, b]) é o mesmo que a.or(b), mas aceita a mensagem de erro em português.
 const createLessonSchema = z.object({
-  studentId: z.string().uuid(),
-  teacherId: z.string().uuid().optional().or(z.literal('')),
-  roomId: z.string().uuid().optional().or(z.literal('')),
-  title: z.string().min(1).max(255),
-  startDatetime: z.string().datetime({ local: true }).or(z.string().min(1)),
-  endDatetime: z.string().datetime({ local: true }).or(z.string().min(1)),
+  studentId: z.string({ error: 'Selecione o aluno.' }).uuid('Selecione o aluno.'),
+  teacherId: z.union([z.string().uuid('Selecione o professor da aula.').optional(), z.literal('')], { error: 'Selecione o professor da aula.' }),
+  roomId: z.union([z.string().uuid('Selecione uma sala da lista.').optional(), z.literal('')], { error: 'Selecione uma sala da lista.' }),
+  title: z.string({ error: 'Informe o título.' }).min(1, 'Informe o título.').max(255, 'Use no máximo 255 caracteres.'),
+  startDatetime: z.union([z.string().datetime({ local: true }), z.string().min(1)], { error: 'Informe o início da aula.' }),
+  endDatetime: z.union([z.string().datetime({ local: true }), z.string().min(1)], { error: 'Informe o fim da aula.' }),
   notes: z.string().optional(),
   // Preset único: substitui o trio repeatWeekly/recurrenceMode/recurrenceCount.
   // 'none' = aula única; demais = N semanas (definido em RECURRENCE_PRESETS).
-  recurrence: z.enum(RECURRENCE_PRESET_KEYS).default('none'),
+  recurrence: z.enum(RECURRENCE_PRESET_KEYS, { error: 'Escolha uma opção de repetição.' }).default('none'),
 })
 
 type DbClient = Awaited<ReturnType<typeof createClient>>

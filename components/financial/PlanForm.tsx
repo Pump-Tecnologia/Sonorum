@@ -130,7 +130,7 @@ export function CreatePlanForm({ redirectTo }: { redirectTo?: string }) {
   if (state.ok && !redirectTo) return <p className="sn-notice-ok" role="status">Plano criado</p>
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onReset={(event) => event.preventDefault()} className="space-y-4">
       {state.error && <p className="sn-alert" role="alert">{state.error}</p>}
       <PlanFields fe={fe} />
       <SubmitButton className="w-full" pendingLabel="Criando…">Criar plano</SubmitButton>
@@ -147,7 +147,7 @@ export function EditPlanForm({ plan, onClose }: { plan: Plan; onClose: () => voi
   const fe = state.fieldErrors ?? {}
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onReset={(event) => event.preventDefault()} className="space-y-4">
       <input type="hidden" name="planId" value={plan.id} />
       {state.error && <p className="sn-alert" role="alert">{state.error}</p>}
       <PlanFields plan={plan} fe={fe} />

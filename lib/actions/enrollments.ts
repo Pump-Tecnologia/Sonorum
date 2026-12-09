@@ -7,11 +7,17 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { getPlanContext } from '@/lib/auth/plan'
 
+const DUE_DAY_MESSAGE = 'Informe um dia entre 1 e 31.'
+
 const enrollSchema = z.object({
-  studentId: z.string().uuid(),
-  planId: z.string().uuid(),
-  dueDay: z.coerce.number().int().min(1).max(31),
-  customAmount: z.coerce.number().min(0).optional(),
+  studentId: z.string({ error: 'Selecione o aluno.' }).uuid('Selecione o aluno.'),
+  planId: z.string({ error: 'Selecione o plano.' }).uuid('Selecione o plano.'),
+  dueDay: z.coerce
+    .number({ error: DUE_DAY_MESSAGE })
+    .int(DUE_DAY_MESSAGE)
+    .min(1, DUE_DAY_MESSAGE)
+    .max(31, DUE_DAY_MESSAGE),
+  customAmount: z.coerce.number({ error: 'Informe um valor válido.' }).min(0, 'O valor não pode ser negativo.').optional(),
 })
 
 export type EnrollActionState = {

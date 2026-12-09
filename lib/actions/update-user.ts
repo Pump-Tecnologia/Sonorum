@@ -9,18 +9,18 @@ import { getCurrentUser } from '@/lib/auth/session'
 
 // ── Schema compartilhado ─────────────────────────────────────────────────────
 const baseSchema = {
-  name: z.string().min(2).max(255),
-  email: z.string().email().max(255),
+  name: z.string({ error: 'Informe o nome' }).min(2, 'Informe o nome').max(255, 'Use no máximo 255 caracteres'),
+  email: z.string({ error: 'Informe o e-mail' }).email('E-mail inválido').max(255, 'Use no máximo 255 caracteres'),
 }
 
 const updateStudentSchema = z.object({
   ...baseSchema,
-  phone: z.string().max(20).optional(),
-  parentContact: z.string().max(255).optional(),
-  instrumentCategory: z.string().max(255).optional(),
+  phone: z.string().max(20, 'Use no máximo 20 caracteres').optional(),
+  parentContact: z.string().max(255, 'Use no máximo 255 caracteres').optional(),
+  instrumentCategory: z.string().max(255, 'Use no máximo 255 caracteres').optional(),
   instrument: z.string().optional(),
-  status: z.enum(['active', 'paused', 'inactive']).default('active'),
-  notifyTo: z.enum(['student', 'parent', 'both']).default('both'),
+  status: z.enum(['active', 'paused', 'inactive'], { error: 'Escolha um status da lista' }).default('active'),
+  notifyTo: z.enum(['student', 'parent', 'both'], { error: 'Escolha uma opção da lista' }).default('both'),
   notifyEmail: z.boolean().default(false),
   permanentNotes: z.string().optional(),
 })

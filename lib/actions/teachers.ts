@@ -240,7 +240,9 @@ export async function deleteTeacher(formData: FormData) {
     .eq('id', teacherId)
     .single()
 
-  if (!teacher || teacher.school_id !== me.schoolId) return
+  // A linha do admin que também dá aula aponta para a conta dele: apagar o
+  // usuário levaria a conta do admin e deixaria a escola sem administrador.
+  if (!teacher || teacher.school_id !== me.schoolId || teacher.user_id === me.id) return
 
   await releaseCalendarAccess(teacher.user_id)
   await admin.auth.admin.deleteUser(teacher.user_id)

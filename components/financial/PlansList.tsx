@@ -41,7 +41,7 @@ function EnrollInline({ planId, perClass, students, onDone }: { planId: string; 
   }
 
   return (
-    <form action={action} className="sn-subpanel mt-3 space-y-3">
+    <form action={action} onReset={(event) => event.preventDefault()} className="sn-subpanel mt-3 space-y-3">
       <input type="hidden" name="planId" value={planId} />
       {state.error && <p className="sn-alert" role="alert">{state.error}</p>}
       <div className="grid gap-3 sm:grid-cols-[1fr_6.5rem_9.5rem]">
@@ -125,7 +125,7 @@ export function PlansList({ plans, counts, students }: { plans: Plan[]; counts: 
                       action={deletePlan}
                       hidden={{ planId: p.id }}
                       label="Excluir"
-                      confirmText={`Excluir o plano "${p.name}"? Matrículas existentes não serão afetadas.`}
+                      confirmText={`Excluir o plano "${p.name}"? As matrículas nele e as cobranças delas, inclusive as pagas, também somem. Não dá para desfazer.`}
                     />
                   </div>
                 </div>

@@ -64,7 +64,7 @@ export function LessonPlanEditor({
   const otherResources = attached.filter((r) => r.section === 'general' || !blueprintIds.has(r.section))
 
   return (
-    <form action={action} className={styles.stack}>
+    <form action={action} onReset={(event) => event.preventDefault()} className={styles.stack}>
       <input type="hidden" name="lessonId" value={lessonId} />
       <input type="hidden" name="blueprintKey" value={blueprint.key} />
 

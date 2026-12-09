@@ -38,7 +38,7 @@ export function TemplateForm({ template }: { template?: TemplateData }) {
 
   return (
     <Card className="max-w-3xl">
-      <form action={formAction} className="space-y-5">
+      <form action={formAction} onReset={(event) => event.preventDefault()} className="space-y-5">
         {isEdit && <input type="hidden" name="templateId" value={template!.id} />}
         {state.error && <p className="sn-alert" role="alert">{state.error}</p>}
 

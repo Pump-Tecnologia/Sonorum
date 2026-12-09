@@ -13,6 +13,7 @@ import { MoreMenu } from '@/components/ds/MoreMenu'
 import { StatusPill } from '@/components/ds/StatusPill'
 import dsStyles from '@/components/ds/ds.module.css'
 import { getPlanContext, isSoloExperience } from '@/lib/auth/plan'
+import { getCurrentUser } from '@/lib/auth/session'
 import { deleteTeacher } from '@/lib/actions/teachers'
 import { instrumentTone } from '@/lib/constants/instrument-tone'
 import { createClient } from '@/lib/supabase/server'
@@ -37,7 +38,7 @@ export default async function TeachersPage({
 }) {
   // Conta presa a 1 professor (Essencial, Solo, Solo Pro): não existe "equipe"
   // pra gerenciar aqui — o instrumento próprio se edita em /profile.
-  const plan = await getPlanContext()
+  const [plan, me] = await Promise.all([getPlanContext(), getCurrentUser()])
   if (isSoloExperience(plan)) redirect('/profile')
 
   const { q } = await searchParams
@@ -106,17 +107,18 @@ export default async function TeachersPage({
                 </div>
                 <div className={styles.rowActions}>
                   <span className={styles.open} aria-hidden="true">Editar <IconArrowRight /></span>
-                  <MoreMenu label={`Mais ações para ${name}`}>
+                  {/* Na própria linha do admin as ações apagariam ou trocariam a conta dele. */}
+                  {t.user_id !== me?.id && <MoreMenu label={`Mais ações para ${name}`}>
                     <ResetPasswordButton userId={t.user_id} userName={name} className={dsStyles.menuItem} />
                     <ImpersonateButton targetUserId={t.user_id} label="Entrar como este professor" className={dsStyles.menuItem} />
                     <DeleteButton
                       action={deleteTeacher}
                       hidden={{ teacherId: t.id }}
                       label="Excluir professor"
-                      confirmText={`Excluir ${name}? O acesso será removido.`}
+                      confirmText={`Excluir ${name}? O acesso some e as aulas dele ficam sem professor.`}
                       buttonClassName={`${dsStyles.menuItem} ${dsStyles.menuItemDanger}`}
                     />
-                  </MoreMenu>
+                  </MoreMenu>}
                 </div>
               </li>
             )

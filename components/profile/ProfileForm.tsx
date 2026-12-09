@@ -15,7 +15,7 @@ export function ProfileForm({ user }: { user: User }) {
   const fe = state.fieldErrors ?? {}
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} onReset={(event) => event.preventDefault()} className="space-y-5">
       {state.ok && (
         <p className="sn-notice-ok" role="status">
           Perfil atualizado!
@@ -34,7 +34,7 @@ export function ProfileForm({ user }: { user: User }) {
       </Field>
 
       <Field label="Telefone" htmlFor="phone" error={fe.phone}>
-        <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={user.phone ?? ''} />
+        <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} defaultValue={user.phone ?? ''} />
       </Field>
 
       <SubmitButton className="w-full" pendingLabel="Salvando…">Salvar perfil</SubmitButton>

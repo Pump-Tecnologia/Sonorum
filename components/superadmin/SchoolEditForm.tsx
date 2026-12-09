@@ -46,7 +46,7 @@ export function SchoolEditForm({ school }: { school: SchoolEditData }) {
 
   return (
     <Card className="max-w-xl">
-      <form action={action} className="space-y-5">
+      <form action={action} onReset={(event) => event.preventDefault()} className="space-y-5">
         <input type="hidden" name="schoolId" value={school.id} />
 
         {state.ok && <p className="sn-notice-ok" role="status">Escola atualizada</p>}

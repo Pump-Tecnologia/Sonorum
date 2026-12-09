@@ -11,6 +11,7 @@ import styles from '@/components/resources/resources.module.css'
 import { InstrumentFields } from '@/components/ui/InstrumentFields'
 import { createResource, updateResource, type ResourceActionState } from '@/lib/actions/resources'
 import { CATEGORIES, CONTENT_TYPES, DIFFICULTIES } from '@/lib/constants/resources'
+import { RESOURCE_FILE_MAX_BYTES, RESOURCE_FILE_MAX_MB } from '@/lib/constants/uploads'
 
 interface ResourceData {
   id?: string
@@ -50,6 +51,7 @@ export function ResourceForm({
   const [link, setLink] = useState(resource?.content_link ?? '')
   const [body, setBody] = useState(resource?.body ?? '')
   const [picked, setPicked] = useState<FilePreview | null>(null)
+  const [fileTooBig, setFileTooBig] = useState(false)
   const [removeCurrent, setRemoveCurrent] = useState(false)
 
   // A prévia do arquivo escolhido usa uma URL local; libera ao trocar ou sair.
@@ -118,7 +120,12 @@ export function ResourceForm({
             <Input id="contentLink" name="contentLink" type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" invalid={!!fe.contentLink} />
           </Field>
 
-          <Field label="Arquivo" htmlFor="file" error={fe.file} hint="PDF ou imagem de partitura, de até 10 MB.">
+          <Field
+            label="Arquivo"
+            htmlFor="file"
+            error={fileTooBig ? `Arquivo maior que ${RESOURCE_FILE_MAX_MB} MB. Reduza o arquivo ou use um link.` : fe.file}
+            hint={`PDF ou imagem de partitura, de até ${RESOURCE_FILE_MAX_MB} MB.`}
+          >
             <input
               id="file"
               name="file"
@@ -127,6 +134,14 @@ export function ResourceForm({
               className={styles.file}
               onChange={(e) => {
                 const f = e.target.files?.[0]
+                // Acima do limite o envio falharia no servidor e levaria o que foi digitado.
+                const tooBig = Boolean(f && f.size > RESOURCE_FILE_MAX_BYTES)
+                setFileTooBig(tooBig)
+                if (tooBig) {
+                  e.target.value = ''
+                  setPicked(null)
+                  return
+                }
                 const kind = f ? kindOf(f.type) : null
                 setPicked(f && kind ? { url: URL.createObjectURL(f), kind } : null)
               }}

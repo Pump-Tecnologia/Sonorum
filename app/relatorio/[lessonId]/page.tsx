@@ -76,7 +76,7 @@ export default async function ReportPage({ params }: { params: Promise<{ lessonI
             <div key={s.key} className={styles.tile}>
               <div className={styles.tileHead}>
                 <span>{s.label}</span>
-                <span className={styles.score}>{v}/5</span>
+                <span className={styles.score}>{v > 0 ? `${v}/5` : 'Não avaliado'}</span>
               </div>
               <div className={styles.bar} aria-hidden="true">
                 {[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= v || undefined} />)}
