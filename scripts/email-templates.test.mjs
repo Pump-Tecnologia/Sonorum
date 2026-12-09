@@ -70,3 +70,17 @@ test('relatório com valores comuns continua legível', () => {
   assert.ok(html.includes('Dedicação: <strong>não avaliado</strong>'))
   assert.ok(html.includes('href="https://app.test/relatorio/1"'))
 })
+
+test('cancelamento de série tem texto próprio; aula avulsa segue igual', () => {
+  const series = { recipientName: 'Ana', schoolName: 'Escola', when: 'toda quinta-feira às 16:00 a partir de 12 de dezembro', seriesSlot: 'toda quinta-feira às 16:00', fromDate: '12 de dezembro', count: 5 }
+  const t = TEMPLATES['lesson.canceled']
+
+  assert.equal(t.subject(series), 'Suas aulas de toda quinta-feira às 16:00 foram canceladas')
+  assert.ok(t.email(series).text.includes('As aulas de toda quinta-feira às 16:00 foram canceladas a partir de 12 de dezembro, 5 aulas ao todo.'))
+  assert.ok(t.email(series).html.includes('a partir de <strong>12 de dezembro</strong>, 5 aulas ao todo.'))
+  assert.ok(t.whatsapp(series).includes('Suas aulas de toda quinta-feira às 16:00 foram canceladas a partir de 12 de dezembro, 5 aulas ao todo.'))
+
+  const single = { recipientName: 'Ana', when: 'quinta-feira, 12 de dezembro, às 16:00' }
+  assert.equal(t.subject(single), 'Sua aula de quinta-feira, 12 de dezembro, às 16:00 foi cancelada')
+  assert.ok(t.whatsapp(single).includes('Sua aula de quinta-feira, 12 de dezembro, às 16:00 foi cancelada.'))
+})

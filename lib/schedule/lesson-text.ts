@@ -31,11 +31,14 @@ export function weeklySlotText(start: Date | string): string {
   return `${every} ${weekday} às ${hourInBR(date.toISOString())}`
 }
 
+/** "10 de dezembro", no horário de Brasília. */
+export function dayMonthText(start: Date | string): string {
+  return toDate(start).toLocaleDateString('pt-BR', { timeZone: TZ, day: 'numeric', month: 'long' })
+}
+
 /** "toda quinta-feira às 14:00 a partir de 10 de dezembro": as aulas da série desde essa data. */
 export function seriesWhenText(start: Date | string): string {
-  const date = toDate(start)
-  const day = date.toLocaleDateString('pt-BR', { timeZone: TZ, day: 'numeric', month: 'long' })
-  return `${weeklySlotText(date)} a partir de ${day}`
+  return `${weeklySlotText(start)} a partir de ${dayMonthText(start)}`
 }
 
 /** "quinta-feira, 10 de dezembro, às 14:00, toda semana por 3 meses": aula nova que se repete. */

@@ -165,6 +165,9 @@ test('cancelar a série: só agendadas a partir de agora, com um aviso só', asy
   assert.equal(ok.notified.length, 1)
   assert.equal(ok.notified[0][0], 'lesson.canceled')
   assert.equal(ok.notified[0][2].when, 'toda quinta-feira às 16:00 a partir de 12 de dezembro')
+  assert.equal(ok.notified[0][2].seriesSlot, 'toda quinta-feira às 16:00')
+  assert.equal(ok.notified[0][2].fromDate, '12 de dezembro')
+  assert.equal(ok.notified[0][2].count, 2)
 
   // Aberta numa aula antiga: nada antes de agora é cancelado.
   const past = '2020-01-02T13:00:00Z'
@@ -175,6 +178,7 @@ test('cancelar a série: só agendadas a partir de agora, com um aviso só', asy
   const from = old.queries.find((q) => q.update).filters.find((f) => f[0] === 'gte')[2]
   assert.ok(Date.parse(from) > Date.parse(past))
   assert.equal(old.notified[0][2].when, 'quinta-feira, 12 de dezembro, às 16:00')
+  assert.equal(old.notified[0][2].seriesSlot, undefined)
 
   const failing = loadLessons((q) => (q.update
     ? { data: null, error: { code: '42501' } }

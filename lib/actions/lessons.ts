@@ -12,7 +12,7 @@ import { RECURRENCE_PRESETS, presetWeeks } from '@/lib/constants/recurrence'
 import { CATEGORIES, CONTENT_TYPES } from '@/lib/constants/resources'
 import { lessonWhenText } from '@/lib/format'
 import { isActiveTeacherOfSchool } from '@/lib/queries/teachers'
-import { recurringWhenText, seriesWhenText, weeklySlotText } from '@/lib/schedule/lesson-text'
+import { dayMonthText, recurringWhenText, seriesWhenText, weeklySlotText } from '@/lib/schedule/lesson-text'
 import { addDaysToBRDate, dateInBR, diffInBRDays, localBrToServerISO, timeInBR } from '@/lib/timezone'
 
 export type LessonActionState = {
@@ -519,11 +519,13 @@ export async function cancelLessonSeries(formData: FormData): Promise<LessonActi
   // Tira as aulas canceladas das agendas externas (no-op sem Google).
   await Promise.all(rows.map((l) => removeLessonFromCalendars(l.id).catch(() => {})))
 
-  // Um aviso só para a série, com a data da primeira aula cancelada.
+  // Um aviso só para a série, com o horário semanal e a primeira aula cancelada.
+  // Sobrou uma aula só: o aviso é o de uma aula comum.
   const firstStart = rows.map((l) => l.start_datetime).sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0]
-  await notify('lesson.canceled', lesson.student_id, {
-    when: rows.length > 1 ? seriesWhenText(firstStart) : lessonWhenText(firstStart),
-  }, { schoolId: me.schoolId, relatedId: lessonId })
+  const payload = rows.length > 1
+    ? { when: seriesWhenText(firstStart), seriesSlot: weeklySlotText(firstStart), fromDate: dayMonthText(firstStart), count: rows.length }
+    : { when: lessonWhenText(firstStart) }
+  await notify('lesson.canceled', lesson.student_id, payload, { schoolId: me.schoolId, relatedId: lessonId })
 
   revalidatePath('/schedule')
   revalidatePath(`/lessons/${lessonId}/planner`)

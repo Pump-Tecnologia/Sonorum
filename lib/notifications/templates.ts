@@ -21,6 +21,10 @@ const days = (x: unknown): string => (Number(x) === 1 ? '1 dia' : `${v(x)} dias`
 const greeting = (p: NotificationPayload) => `Olá, ${v(p.recipientName ?? p.studentName, 'tudo bem?')}`
 const sig = (p: NotificationPayload) => `${v(p.schoolName, 'Sua escola')}\n(esta mensagem foi enviada pelo Sonorum)`
 
+// Cancelamento de série: o aviso fala do horário semanal, não de uma aula só.
+const isSeries = (p: NotificationPayload): boolean => Boolean(p.seriesSlot)
+const seriesCount = (p: NotificationPayload): string => (Number(p.count) > 1 ? `, ${Number(p.count)} aulas ao todo` : '')
+
 // Botão de pagamento Pix, só quando a cobrança tem link (payUrl).
 const payButton = (p: NotificationPayload): string =>
   p.payUrl
@@ -102,12 +106,23 @@ const BASE_TEMPLATES: Record<NotificationEvent, Template> = {
   },
 
   'lesson.canceled': {
-    subject: (p) => `Sua aula de ${v(p.when)} foi cancelada`,
-    email: (p) => ({
-      text: `${greeting(p)}\n\nA aula de ${v(p.when)} foi cancelada.\n${p.reason ? `Motivo: ${v(p.reason)}\n` : ''}\n${sig(p)}`,
-      html: htmlWrap(p, `<p>${greeting(p)}</p><p>A aula de <strong>${v(p.when)}</strong> foi <strong style="color:#DC2626">cancelada</strong>.</p>${p.reason ? `<p>Motivo: ${v(p.reason)}</p>` : ''}`),
-    }),
-    whatsapp: (p) => `${greeting(p)}\n\n❌ Sua aula de ${v(p.when)} foi cancelada.${p.reason ? `\nMotivo: ${v(p.reason)}` : ''}`,
+    subject: (p) => (isSeries(p) ? `Suas aulas de ${v(p.seriesSlot)} foram canceladas` : `Sua aula de ${v(p.when)} foi cancelada`),
+    email: (p) => {
+      if (isSeries(p)) {
+        const reason = p.reason ? `\nMotivo: ${v(p.reason)}\n` : ''
+        return {
+          text: `${greeting(p)}\n\nAs aulas de ${v(p.seriesSlot)} foram canceladas a partir de ${v(p.fromDate)}${seriesCount(p)}.\n${reason}\n${sig(p)}`,
+          html: htmlWrap(p, `<p>${greeting(p)}</p><p>As aulas de <strong>${v(p.seriesSlot)}</strong> foram <strong style="color:#DC2626">canceladas</strong> a partir de <strong>${v(p.fromDate)}</strong>${seriesCount(p)}.</p>${p.reason ? `<p>Motivo: ${v(p.reason)}</p>` : ''}`),
+        }
+      }
+      return {
+        text: `${greeting(p)}\n\nA aula de ${v(p.when)} foi cancelada.\n${p.reason ? `Motivo: ${v(p.reason)}\n` : ''}\n${sig(p)}`,
+        html: htmlWrap(p, `<p>${greeting(p)}</p><p>A aula de <strong>${v(p.when)}</strong> foi <strong style="color:#DC2626">cancelada</strong>.</p>${p.reason ? `<p>Motivo: ${v(p.reason)}</p>` : ''}`),
+      }
+    },
+    whatsapp: (p) => (isSeries(p)
+      ? `${greeting(p)}\n\n❌ Suas aulas de ${v(p.seriesSlot)} foram canceladas a partir de ${v(p.fromDate)}${seriesCount(p)}.${p.reason ? `\nMotivo: ${v(p.reason)}` : ''}`
+      : `${greeting(p)}\n\n❌ Sua aula de ${v(p.when)} foi cancelada.${p.reason ? `\nMotivo: ${v(p.reason)}` : ''}`),
   },
 
   'lesson.rescheduled': {
