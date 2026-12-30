@@ -10,7 +10,8 @@ import { dateInBR } from '@/lib/timezone'
 // Mapeamento de conceitos:
 //   createCheckout      → POST /v3/paymentLinks (link de pagamento hospedado, avulso)
 //   getPayment          → GET  /v3/payments/{id}
-//   createSubscription  → POST /v3/customers (find-or-create) + POST /v3/subscriptions
+//   createSubscription  → GET/PUT/POST /v3/customers (um por escola) + POST /v3/subscriptions
+//   cancelSubscription  → DELETE /v3/subscriptions/{id}
 //   getSubscription     → GET  /v3/subscriptions/{id}
 //   subscriptionIdFromCharge → GET /v3/payments/{id} → campo `subscription`
 //
@@ -99,25 +100,25 @@ export function asaasProvider(apiKey: string): PaymentProvider {
     return (await res.json()) as T
   }
 
-  // Find-or-create do cliente Asaas pelo externalReference (school id) ou e-mail.
+  // Um cliente Asaas por escola (externalReference = id da escola). Quando já
+  // existe, atualiza nome, documento e e-mail: a Asaas não gera cobrança sem o
+  // CPF ou CNPJ de quem paga.
   async function ensureCustomer(req: SubscriptionRequest): Promise<string> {
+    const data = {
+      name: req.customerName,
+      cpfCnpj: req.cpfCnpj,
+      email: req.payerEmail || undefined,
+    }
     const found = await call<{ data: AsaasCustomer[] }>(
       'GET',
-      `/customers?externalReference=${encodeURIComponent(req.externalReference)}&limit=1`,
-    ).catch(() => null)
-    if (found?.data?.[0]?.id) return found.data[0].id
-
-    const byEmail = await call<{ data: AsaasCustomer[] }>(
-      'GET',
-      `/customers?email=${encodeURIComponent(req.payerEmail)}&limit=1`,
-    ).catch(() => null)
-    if (byEmail?.data?.[0]?.id) return byEmail.data[0].id
-
-    const created = await call<AsaasCustomer>('POST', '/customers', {
-      name: req.reason,
-      email: req.payerEmail,
-      externalReference: req.externalReference,
-    })
+      `/customers?externalReference=${encodeURIComponent(req.schoolId)}&limit=1`,
+    )
+    const existingId = found.data?.[0]?.id
+    if (existingId) {
+      await call<AsaasCustomer>('PUT', `/customers/${existingId}`, data)
+      return existingId
+    }
+    const created = await call<AsaasCustomer>('POST', '/customers', { ...data, externalReference: req.schoolId })
     return created.id
   }
 
@@ -203,6 +204,10 @@ export function asaasProvider(apiKey: string): PaymentProvider {
         externalReference: s.externalReference,
         nextChargeDate: s.nextDueDate ? s.nextDueDate.slice(0, 10) : null,
       }
+    },
+
+    async cancelSubscription(subscriptionId: string): Promise<void> {
+      await call<{ id: string }>('DELETE', `/subscriptions/${encodeURIComponent(subscriptionId)}`)
     },
 
     async subscriptionIdFromCharge(chargeId: string): Promise<string | null> {
