@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
-import { AuthCentered } from '@/components/auth/AuthCentered'
+import { AuthShell } from '@/components/auth/AuthShell'
 import { LoginForm } from '@/components/auth/LoginForm'
 import styles from '@/components/auth/auth.module.css'
 
@@ -15,7 +15,7 @@ export default async function LoginPage({
   const { next, error } = await searchParams
 
   return (
-    <AuthCentered>
+    <AuthShell>
       <h1 className={styles.title}>Entrar</h1>
       <p className={styles.subtitle}>Acesse o painel da sua escola.</p>
       {error === 'auth' && (
@@ -29,6 +29,6 @@ export default async function LoginPage({
         </p>
       )}
       <LoginForm next={next} />
-    </AuthCentered>
+    </AuthShell>
   )
 }

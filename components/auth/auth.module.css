@@ -1,26 +1,15 @@
 /* ────────────────────────────────────────────────────────────────────────────
    Sonorum: telas de entrada (login, cadastro, recuperar e redefinir senha).
-   Duas molduras:
-   - .centered  → uma coluna no meio da tela (login e senha);
-   - .checkout  → resumo do plano + formulário (cadastro). No celular o resumo
-                  vira uma faixa acima do formulário.
-   Formulário direto no fundo branco, sem cartão; campos com borda visível.
+   Formulário à esquerda, direto no fundo branco; foto do site à direita.
+   Sem cartão, sem linhas: os campos são preenchidos de verde-claro e só ganham
+   borda no foco. No celular e no tablet, só o formulário.
    Cores e raios vêm dos tokens --sn-* (app/globals.css).
    ──────────────────────────────────────────────────────────────────────────── */
 
 .page {
-  --auth-panel: var(--sn-ink-strong);
-  --auth-panel-line: #ffffff1f;
-  /* Borda dos campos: precisa aparecer sobre o branco. */
-  --auth-border: #bccac2;
-  --auth-border-hover: #9db0a5;
-  --auth-form-width: 400px;
-  /* Checkout no desktop: altura da barra do logo e respiro até o conteúdo.
-     O título do formulário começa na mesma altura do nome do plano. */
-  --auth-pad-y: 40px;
-  --auth-bar-h: 40px;
-  --auth-gap-top: clamp(40px, 9vh, 104px);
-  --auth-pad-x: clamp(40px, 6vw, 96px);
+  --auth-field-bg: #f0f5f1;
+  --auth-field-bg-hover: #e8f0ea;
+  --auth-form-width: 380px;
 
   min-height: 100dvh;
   background: #fff;
@@ -28,9 +17,64 @@
   font-family: var(--sn-font);
 }
 
+/* ── Moldura ─────────────────────────────────────────────────────────────── */
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.formSide {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 20px 20px 40px;
+  /* O mesmo brilho verde do topo do site, sem cartão por cima. */
+  background: radial-gradient(ellipse 70% 45% at 0% 0%, #e4f2e8 0%, transparent 70%);
+}
+.formBody {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding-top: 40px;
+}
+.formInner {
+  width: 100%;
+  max-width: var(--auth-form-width);
+  animation: auth-enter 0.4s var(--sn-ease) both;
+}
+
+.photoSide { display: none; }
+
+@media (min-width: 640px) {
+  .formSide { padding: 32px 40px 48px; }
+  .formBody { align-items: center; padding-top: 24px; }
+}
+
+@media (min-width: 1024px) {
+  .shell { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .photoSide {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    padding: 16px 16px 16px 0;
+  }
+  .photo {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--sn-radius-xl);
+    background: var(--sn-mint-soft);
+  }
+  .photo img { object-fit: cover; }
+}
+
 /* ── Logo ────────────────────────────────────────────────────────────────── */
 .logo {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: 10px;
   border-radius: var(--sn-radius-sm);
@@ -38,273 +82,34 @@
   text-decoration: none;
 }
 .logo:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 4px; }
-.logoMark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-}
-.logoMark img { width: 100%; height: 100%; object-fit: contain; }
+.logoMark { width: 32px; height: 32px; object-fit: contain; }
 .logoWord {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
-.logoOnDark { color: #fff; }
-.logoOnDark:focus-visible { outline-color: var(--sn-mint); }
-.logoOnDark .logoMark {
-  padding: 3px;
-  border-radius: 10px;
-  background: #fff;
-}
-
-/* ── Moldura centrada (login, recuperar e redefinir senha) ───────────────── */
-.centered {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 40px 20px 56px;
-}
-.centeredInner {
-  width: 100%;
-  max-width: var(--auth-form-width);
-  animation: auth-enter 0.4s var(--sn-ease) both;
-}
-.centeredLogo { margin-bottom: 40px; }
-
-/* ── Moldura de checkout (cadastro) ──────────────────────────────────────── */
-.checkout {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-}
-.checkoutMain {
-  display: flex;
-  justify-content: center;
-  padding: 28px 20px 56px;
-}
-.checkoutForm {
-  width: 100%;
-  max-width: var(--auth-form-width);
-  animation: auth-enter 0.4s var(--sn-ease) both;
-}
-
-/* Resumo do plano. Celular e tablet: faixa compacta (logo, etapas, plano e
-   preço numa linha). Desktop: coluna inteira com a lista do que vem no plano. */
-.summary {
-  padding: 16px 20px 18px;
-  background: var(--auth-panel);
-  color: var(--sn-on-ink);
-}
-.summaryBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-}
-.summary .logoMark { width: 30px; height: 30px; }
-.summary .logoWord { font-size: 17px; }
-.summaryBody { margin-top: 16px; }
-/* Faixa: o conteúdo segue a largura do formulário logo abaixo. */
-.summaryBar,
-.summaryBody {
-  max-width: var(--auth-form-width);
-  margin-inline: auto;
-}
-
-.planHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-.planName {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #fff;
-}
-.planPrice {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: #fff;
-}
-.planPer {
-  margin-left: 2px;
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--sn-on-ink-muted);
-}
-.planItems,
-.planTotals { display: none; }
-
-/* Etapas: 1 Conta, 2 Pagamento */
-.steps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--sn-on-ink-muted);
-}
-.steps li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.steps li + li::before {
-  content: '';
-  width: 18px;
-  height: 1px;
-  margin-right: 1px;
-  background: #ffffff47;
-}
-.stepDot {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid #ffffff52;
-  border-radius: var(--sn-radius-pill);
-  font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.steps li[aria-current='step'] { color: #fff; }
-.steps li[aria-current='step'] .stepDot {
-  border-color: var(--sn-mint);
-  background: var(--sn-mint);
-  color: var(--sn-ink-strong);
-}
-
-@media (min-width: 1024px) {
-  .checkout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: none;
-  }
-
-  /* As duas colunas encostam o conteúdo na divisa do meio: resumo e
-     formulário leem como uma peça só, mesmo em telas largas. */
-  .summary {
-    padding: var(--auth-pad-y) var(--auth-pad-x) 56px;
-  }
-  .summaryBar,
-  .summaryBody {
-    width: 100%;
-    max-width: 380px;
-    margin-left: auto;
-    margin-right: 0;
-  }
-  .summaryBar { height: var(--auth-bar-h); flex-wrap: nowrap; }
-  .summary .logoMark { width: 34px; height: 34px; }
-  .summary .logoWord { font-size: 19px; }
-  .summaryBody { margin-top: var(--auth-gap-top); }
-
-  .checkoutMain {
-    justify-content: flex-start;
-    padding: calc(var(--auth-pad-y) + var(--auth-bar-h) + var(--auth-gap-top)) var(--auth-pad-x) 56px;
-  }
-
-  .planHead { display: block; }
-  .planName {
-    font-size: 22px;
-    font-weight: 500;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
-  }
-  .planPrice {
-    margin-top: 6px;
-    font-size: 46px;
-    font-weight: 300;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-  }
-  .planPer {
-    margin-left: 6px;
-    font-size: 16px;
-    letter-spacing: 0;
-  }
-
-  .planItems {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin: 32px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .planItems li {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    font-size: 15px;
-    line-height: 1.45;
-  }
-  .planCheck {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 22px;
-    height: 22px;
-    margin-top: -1px;
-    border-radius: var(--sn-radius-pill);
-    background: #7cc99b2e;
-    color: var(--sn-mint);
-  }
-  .planCheck svg { width: 14px; height: 14px; stroke-width: 2; }
-
-  .planTotals {
-    display: block;
-    margin: 32px 0 0;
-    border-top: 1px solid var(--auth-panel-line);
-  }
-  .planTotals > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--auth-panel-line);
-    font-size: 14px;
-  }
-  .planTotals dt { color: var(--sn-on-ink-muted); }
-  .planTotals dd {
-    margin: 0;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    color: #fff;
-  }
-}
 
 /* ── Título ──────────────────────────────────────────────────────────────── */
 .title {
   margin: 0;
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
   color: var(--sn-ink-strong);
   text-wrap: balance;
 }
 .subtitle {
-  margin: 8px 0 28px;
+  margin: 10px 0 32px;
   font-size: 15px;
   line-height: 1.55;
   color: var(--sn-text-muted);
   text-wrap: pretty;
 }
+.subtitle strong { font-weight: 600; color: var(--sn-ink); }
 @media (min-width: 1024px) {
-  .title { font-size: 28px; }
+  .title { font-size: 34px; }
+  .subtitle { font-size: 16px; }
 }
 
 /* ── Formulário ──────────────────────────────────────────────────────────── */
@@ -316,7 +121,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 .label {
   font-size: var(--sn-field-label);
@@ -329,29 +134,35 @@
 
 .input {
   width: 100%;
-  min-height: 46px;
-  padding: 11px 14px;
-  border: 1px solid var(--auth-border);
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
   border-radius: var(--sn-radius-md);
-  background: #fff;
+  background: var(--auth-field-bg);
   font-family: inherit;
   font-size: var(--sn-field-text);
   line-height: 1.5;
   color: var(--sn-ink);
-  transition: border-color var(--sn-duration) var(--sn-ease), box-shadow var(--sn-duration) var(--sn-ease);
+  transition:
+    background-color var(--sn-duration) var(--sn-ease),
+    border-color var(--sn-duration) var(--sn-ease),
+    box-shadow var(--sn-duration) var(--sn-ease);
 }
-.input::placeholder {
-  font-size: inherit;
-  color: var(--sn-placeholder);
-}
-.input:hover { border-color: var(--auth-border-hover); }
+.input::placeholder { font-size: inherit; color: var(--sn-placeholder); }
+.input:hover { background: var(--auth-field-bg-hover); }
 .input:focus {
   outline: none;
   border-color: var(--sn-green);
+  background: #fff;
   box-shadow: 0 0 0 3px #7cc99b40;
 }
-.input[aria-invalid='true'] { border-color: var(--sn-danger); }
+.input[aria-invalid='true'] { border-color: var(--sn-danger); background: #fff; }
 .input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px #a33a2e26; }
+/* Preenchimento automático do navegador: mantém o verde-claro em vez do azul. */
+.input:-webkit-autofill:not(:focus) {
+  -webkit-box-shadow: 0 0 0 100px var(--auth-field-bg) inset;
+  -webkit-text-fill-color: var(--sn-ink);
+}
 
 .hint { margin: 0; font-size: var(--sn-field-hint); color: var(--sn-text-muted); }
 .error { margin: 0; font-size: var(--sn-field-hint); font-weight: 500; color: var(--sn-danger); }
@@ -359,25 +170,17 @@
 .alert,
 .success {
   margin: 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--sn-radius-md);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
 }
-.alert {
-  border: 1px solid #a33a2e29;
-  background: var(--sn-danger-soft);
-  color: var(--sn-danger);
-}
+.alert { background: var(--sn-danger-soft); color: var(--sn-danger); }
+.alert a { font-weight: 600; color: inherit; }
+.success { background: var(--sn-success-soft); color: var(--sn-success); }
 /* Alerta da página (fora do form): respiro até o primeiro campo. */
 .subtitle + .alert { margin-bottom: 18px; }
-.alert a { font-weight: 600; color: inherit; }
-.success {
-  border: 1px solid #2f6b4f29;
-  background: var(--sn-success-soft);
-  color: var(--sn-success);
-}
 
 .forgotRow {
   display: flex;
@@ -391,7 +194,7 @@
   color: var(--sn-ink);
   text-decoration: none;
 }
-.linkInline:hover { color: var(--sn-green); text-decoration: underline; text-underline-offset: 3px; }
+.linkInline:hover { color: var(--sn-green); }
 .linkInline:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
 
 /* ── Botão principal ─────────────────────────────────────────────────────── */
@@ -402,7 +205,7 @@
   gap: 8px;
   width: 100%;
   min-height: 48px;
-  margin-top: 4px;
+  margin-top: 6px;
   padding: 12px 20px;
   border: 0;
   border-radius: var(--sn-radius-pill);
@@ -415,12 +218,12 @@
   cursor: pointer;
   transition: background-color var(--sn-duration) var(--sn-ease), transform var(--sn-duration) var(--sn-ease);
 }
-/* Link com cara de botão (página de link inválido) */
-a.submit { margin-top: 0; }
 .submit:hover:not(:disabled) { background: var(--sn-ink-strong); }
 .submit:active:not(:disabled) { transform: scale(0.99); }
 .submit:focus-visible { outline: none; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--sn-green); }
 .submit:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Link com cara de botão (página de link inválido) */
+a.submit { margin-top: 0; }
 
 /* ── Linhas de rodapé ────────────────────────────────────────────────────── */
 /* "Já tem conta? Entrar" e parecidas */
@@ -430,14 +233,13 @@ a.submit { margin-top: 0; }
   font-size: 14px;
   color: var(--sn-text-muted);
 }
-.footerLine + .footerLine { margin-top: 10px; }
 .footerLine a {
   border-radius: 4px;
   font-weight: 600;
   color: var(--sn-ink);
   text-decoration: none;
 }
-.footerLine a:hover { color: var(--sn-green); text-decoration: underline; text-underline-offset: 3px; }
+.footerLine a:hover { color: var(--sn-green); }
 .footerLine a:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
 /* Fora do form (páginas de link inválido e nova senha) */
 form + .footerLine,
@@ -456,7 +258,7 @@ a.submit + .footerLine { margin-top: 20px; }
   border-radius: 4px;
   color: var(--sn-ink);
   text-decoration: underline;
-  text-decoration-color: var(--auth-border-hover);
+  text-decoration-color: #31594759;
   text-underline-offset: 2px;
 }
 .legalLine a:hover { color: var(--sn-green); text-decoration-color: currentColor; }
@@ -481,8 +283,7 @@ a.submit + .footerLine { margin-top: 20px; }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .centeredInner,
-  .checkoutForm { animation: none; }
+  .formInner { animation: none; }
   .input,
   .submit { transition: none; }
 }

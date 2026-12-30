@@ -136,11 +136,9 @@ test('com a venda aberta, o cadastro volta a levar ao pagamento', async () => {
 
 async function registerPage(plan, planModule = plans) {
   const { default: RegisterPage } = load('../app/(auth)/register/page.tsx', {
-    '@/components/auth/AuthCentered': { AuthCentered: ({ children }) => createElement('main', { 'data-shell': 'centered' }, children) },
-    '@/components/auth/AuthCheckout': {
-      AuthCheckout: ({ summary, children }) => createElement('div', { 'data-shell': 'checkout' }, summary, children),
+    '@/components/auth/AuthShell': {
+      AuthShell: ({ photo = 'escola', children }) => createElement('main', { 'data-photo': photo }, children),
     },
-    '@/components/auth/PlanSummary': { PlanSummary: ({ planId }) => createElement('aside', null, `resumo ${planId}`) },
     '@/components/auth/RegisterForm': { RegisterForm: () => null },
     '@/components/auth/auth.module.css': styles,
     '@/lib/constants/plans': planModule,
@@ -158,20 +156,21 @@ test('a página de cadastro avisa e não fala em pagamento', async () => {
 
   const free = await registerPage(undefined)
   assert.ok(!free.includes(plans.PAID_PLANS_SOON_MESSAGE))
-  // Sem plano pago não há resumo de compra: a tela é uma coluna só.
-  assert.match(paid, /data-shell="centered"/)
-  assert.doesNotMatch(paid, /resumo/)
 })
 
-test('com a venda aberta, o cadastro com plano pago mostra o resumo do plano', async () => {
-  const paid = await registerPage('professional', openPlans)
-  assert.match(paid, /data-shell="checkout"/)
-  assert.match(paid, /resumo professional/)
-  assert.match(paid, /Assinar plano Profissional/)
+test('com a venda aberta, o cadastro mostra o plano, o preço e a foto do público', async () => {
+  const school = await registerPage('professional', openPlans)
+  assert.match(school, /Assinar plano Profissional/)
+  assert.match(school, /R\$ 149 por mês/)
+  assert.match(school, /data-photo="escola"/)
+
+  const solo = await registerPage('solo_pro', openPlans)
+  assert.match(solo, /Assinar plano Solo Pro/)
+  assert.match(solo, /data-photo="solo"/)
 
   const free = await registerPage(undefined, openPlans)
-  assert.match(free, /data-shell="centered"/)
-  assert.doesNotMatch(free, /resumo/)
+  assert.match(free, /Criar conta grátis/)
+  assert.match(free, /data-photo="escola"/)
 })
 
 test('o formulário de cadastro não promete pagamento', () => {
