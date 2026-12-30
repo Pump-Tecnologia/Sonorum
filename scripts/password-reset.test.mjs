@@ -122,6 +122,8 @@ test('requestPasswordReset valida formato do e-mail e responde de forma neutra',
     '@/lib/actions/billing': { subscriptionCheckout: async () => ({ ok: true }) },
     '@/lib/auth/plan': { subscriptionCheckout: async () => ({ ok: true }) },
     '@/lib/constants/plans': { SELLABLE_PLANS: [] },
+    '@/lib/payments/pix': { normalizeCpfCnpj: () => null },
+    '@/lib/timezone': { dateInBR: () => '2026-12-30', addDaysToBRDate: (d) => d },
     '@/lib/security/rate-limit': { rateLimit: async () => ({ ok: true }), clientIp: async () => '127.0.0.1' },
     '@/lib/supabase/server': {
       createClient: async () => ({

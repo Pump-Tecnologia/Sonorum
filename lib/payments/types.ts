@@ -75,4 +75,7 @@ export interface PaymentProvider {
   cancelSubscription(subscriptionId: string): Promise<void>
   // Resolve a id da assinatura a partir de uma cobrança recorrente (webhook).
   subscriptionIdFromCharge(chargeId: string): Promise<string | null>
+  // A cobrança mais recente da assinatura que já venceu (ou vence hoje): devolve
+  // a id dela se já foi paga. Confirma o pagamento sem esperar o webhook.
+  paidCurrentSubscriptionCharge(subscriptionId: string): Promise<string | null>
 }

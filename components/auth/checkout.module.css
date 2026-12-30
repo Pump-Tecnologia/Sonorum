@@ -1,0 +1,260 @@
+/* ────────────────────────────────────────────────────────────────────────────
+   Sonorum: checkout (cadastro com plano, escolha de plano e tela de assinatura).
+   O pedido numa coluna verde-clara (plano, preço, foto e o especialista) e a
+   conta na outra, como o checkout da Stripe. No celular e no tablet o pedido
+   vira uma faixa no topo. Campos, botão e títulos vêm de auth.module.css.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+.shell {
+  --checkout-surface: #f3f8f4;
+  --checkout-pad-x: clamp(40px, 6vw, 96px);
+
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* A faixa do pedido fica do tamanho do conteúdo; a conta ocupa o resto. */
+  grid-template-rows: auto 1fr;
+}
+
+/* ── Coluna do pedido ────────────────────────────────────────────────────── */
+.order {
+  padding: 20px 20px 28px;
+  background: var(--checkout-surface);
+}
+.orderInner {
+  width: 100%;
+  max-width: var(--auth-form-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.summary { margin-top: 24px; }
+.planRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.planName {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--sn-ink);
+}
+.change {
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sn-green);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.change:hover { color: var(--sn-ink); }
+.change:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
+
+.price {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.price strong {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--sn-ink-strong);
+}
+.per { font-size: 16px; color: var(--sn-text-muted); }
+.priceInfo { align-self: center; margin-left: -4px; }
+.pay {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--sn-text-muted);
+}
+
+.photo { display: none; }
+
+/* ── Coluna da conta ─────────────────────────────────────────────────────── */
+.main { padding: 32px 20px 48px; }
+.mainInner {
+  width: 100%;
+  max-width: var(--auth-form-width);
+  margin: 0 auto;
+  animation: checkout-enter 0.4s var(--sn-ease) both;
+}
+/* Título sem subtítulo embaixo: o respiro até o formulário fica nele. O
+   seletor duplo ganha da margem zerada do .title (auth.module.css). */
+.mainInner .heading { margin-bottom: 28px; }
+/* "i" no fim do título, na linha do texto. */
+.titleInfo { margin-left: 2px; vertical-align: 0.1em; }
+
+/* ── Especialista no WhatsApp ────────────────────────────────────────────── */
+.expert {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--sn-radius-md);
+  font-size: 14px;
+  color: var(--sn-text-muted);
+  text-decoration: none;
+}
+.expertIcon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--sn-radius-pill);
+  background: #fff;
+  color: var(--sn-green);
+  transition: background-color var(--sn-duration) var(--sn-ease);
+}
+.expertIcon svg { width: 20px; height: 20px; }
+.expertText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+.expertText strong { font-weight: 600; color: var(--sn-ink); }
+.expert:hover strong { color: var(--sn-green); }
+.expert:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 4px; }
+
+/* No celular o especialista fica embaixo do formulário; no computador, no pé
+   da coluna do pedido. */
+.expertAside { display: none; }
+.expertMain { margin-top: 32px; }
+.expertMain .expertIcon { background: var(--checkout-surface); }
+
+/* ── Escolha de plano ────────────────────────────────────────────────────── */
+.audience {
+  display: inline-flex;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: var(--sn-radius-pill);
+  background: var(--checkout-surface);
+}
+.audience a {
+  padding: 8px 16px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sn-text-muted);
+  text-decoration: none;
+  transition: color var(--sn-duration) var(--sn-ease), background-color var(--sn-duration) var(--sn-ease);
+}
+.audience a:hover { color: var(--sn-ink); }
+.audience a[aria-current='true'] {
+  background: #fff;
+  color: var(--sn-ink-strong);
+  box-shadow: 0 1px 3px #1c362e1a;
+}
+.audience a:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
+
+.plans {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* A linha inteira leva ao checkout (o link cobre a linha); o "i" fica por cima. */
+.planOption {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 16px 16px 16px 20px;
+  border-radius: var(--sn-radius-lg);
+  background: var(--auth-field-bg);
+  transition: background-color var(--sn-duration) var(--sn-ease);
+}
+.planOption:hover { background: var(--auth-field-bg-hover); }
+.planLink {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--sn-ink-strong);
+  text-decoration: none;
+}
+.planLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.planLink:focus-visible { outline: none; }
+.planLink:focus-visible::after { outline: 2px solid var(--sn-green); outline-offset: 2px; }
+.planInfo { position: relative; z-index: 1; }
+.infoList { margin: 0; padding-left: 18px; }
+.infoList li + li { margin-top: 4px; }
+.planPrice {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--sn-ink);
+  white-space: nowrap;
+}
+.planPrice span { font-size: 14px; font-weight: 400; color: var(--sn-text-muted); }
+.planChevron {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-left: 8px;
+  color: var(--sn-text-muted);
+}
+
+/* ── Computador ──────────────────────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .order {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    overflow-y: auto;
+    display: flex;
+    justify-content: flex-end;
+    padding: 40px var(--checkout-pad-x);
+  }
+  .orderInner { margin: 0; min-height: 100%; }
+  .summary { margin-top: 88px; }
+  .price strong { font-size: 56px; }
+  .per { font-size: 18px; }
+  .photo {
+    display: block;
+    position: relative;
+    flex: none;
+    margin-top: 88px;
+    aspect-ratio: 16 / 11;
+    overflow: hidden;
+    border-radius: var(--sn-radius-lg);
+    background: var(--sn-mint-soft);
+  }
+  .summary + .photo { margin-top: 36px; }
+  .photo img { object-fit: cover; object-position: 50% 30%; }
+  .expertAside { display: inline-flex; margin-top: auto; padding-top: 32px; }
+
+  .main { padding: 40px var(--checkout-pad-x); }
+  .mainInner { margin: 0; padding-top: 104px; }
+  .expertMain { display: none; }
+}
+
+@keyframes checkout-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mainInner { animation: none; }
+  .audience a,
+  .planOption,
+  .expertIcon { transition: none; }
+}

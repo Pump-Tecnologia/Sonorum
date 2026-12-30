@@ -5,12 +5,12 @@ import styles from '@/components/auth/auth.module.css'
 
 // Fotos do site (sonorum.com.br): professor com aluno para escolas, professora
 // de violão para quem dá aula sozinho.
-const PHOTOS = {
+export const AUTH_PHOTOS = {
   escola: '/auth/professor-escola.jpg',
   solo: '/auth/professor-particular.jpg',
 } as const
 
-export type AuthPhoto = keyof typeof PHOTOS
+export type AuthPhoto = keyof typeof AUTH_PHOTOS
 
 interface AuthShellProps {
   photo?: AuthPhoto
@@ -31,7 +31,7 @@ export function AuthShell({ photo = 'escola', children }: AuthShellProps) {
       <div className={styles.photoSide} aria-hidden="true">
         <div className={styles.photo}>
           {/* Fica escondida abaixo de 1024px: o sizes pede a menor versão lá. */}
-          <Image src={PHOTOS[photo]} alt="" fill sizes="(min-width: 1024px) 50vw, 1px" loading="eager" />
+          <Image src={AUTH_PHOTOS[photo]} alt="" fill sizes="(min-width: 1024px) 50vw, 1px" loading="eager" />
         </div>
       </div>
     </div>

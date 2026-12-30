@@ -241,6 +241,21 @@ a.submit { margin-top: 0; }
 }
 .footerLine a:hover { color: var(--sn-green); }
 .footerLine a:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
+/* Sair, nas telas de assinatura: um respiro a mais, longe da ação principal */
+.signOut { margin-top: 20px; }
+/* Botão com cara de link */
+.footerButton {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--sn-ink);
+  cursor: pointer;
+}
+.footerButton:hover { color: var(--sn-green); }
+.footerButton:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
 /* Fora do form (páginas de link inválido e nova senha) */
 form + .footerLine,
 a.submit + .footerLine { margin-top: 20px; }

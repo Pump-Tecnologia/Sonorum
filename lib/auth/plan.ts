@@ -15,6 +15,8 @@ export interface PlanContext {
   inGracePeriod: boolean
   graceDaysRemaining: number
   isExpired: boolean
+  /** Conta bloqueada: só abre a tela de assinatura (ver isAccessLocked). */
+  isLocked: boolean
 }
 
 // Prazo de carência (5 dias) concedido após o vencimento da assinatura antes de
@@ -52,6 +54,26 @@ export function isPlanGraceExpired(
   return today > cutoff
 }
 
+// Planos grátis: só existem por parceria (liberada à mão no superadmin) ou
+// como estado da conta que ainda não pagou.
+const FREE_PLAN_TYPES = new Set(['free', 'solo_free'])
+
+// Conta bloqueada: quem entra só vê a tela de assinatura.
+// - Sem vencimento: nunca bloqueia (parceria ou plano sem data).
+// - Plano grátis com vencimento: bloqueia no dia seguinte, sem carência. É o
+//   caso da conta nova que ainda não pagou (nasce vencida) e das contas grátis
+//   antigas depois do prazo para escolher um plano.
+// - Plano pago: bloqueia quando acaba a carência de 5 dias.
+export function isAccessLocked(
+  planType: string | null | undefined,
+  expirationDate: string | null | undefined,
+  today = dateInBR(),
+): boolean {
+  if (!expirationDate) return false
+  if (FREE_PLAN_TYPES.has(planType ?? 'free')) return expirationDate < today
+  return isPlanGraceExpired(expirationDate, today)
+}
+
 // Ao vencer uma assinatura paga, concedemos 5 dias de carência com os recursos
 // mantidos. Apenas após expirar a carência rebaixamos a escola para o plano
 // gratuito equivalente (free ou solo_free).
@@ -81,6 +103,7 @@ export const getPlanContext = cache(async (): Promise<PlanContext> => {
       inGracePeriod: false,
       graceDaysRemaining: 0,
       isExpired: false,
+      isLocked: false,
     }
   }
 
@@ -110,6 +133,7 @@ export const getPlanContext = cache(async (): Promise<PlanContext> => {
     inGracePeriod: inGrace,
     graceDaysRemaining: remaining,
     isExpired: expired,
+    isLocked: isAccessLocked(planType, expirationDate, today),
   }
 })
 

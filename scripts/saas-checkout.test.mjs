@@ -59,19 +59,26 @@ function fakeAdmin(db, log) {
   }
 }
 
-function setup({ school, subs = [] }) {
+function setup({ school, subs = [], paidCharges = {} }) {
   const log = []
-  const gateway = { created: [], cancelled: [] }
+  const gateway = { created: [], cancelled: [], reconciled: [] }
   const provider = {
     name: 'asaas',
     createSubscription: async (req) => { gateway.created.push(req); return { subscriptionId: 'sub_asaas_new', status: 'pending', initPoint: 'https://pagar.test/fatura' } },
     cancelSubscription: async (id) => { gateway.cancelled.push(id) },
+    paidCurrentSubscriptionCharge: async (id) => {
+      if (paidCharges[id] instanceof Error) throw paidCharges[id]
+      return paidCharges[id] ?? null
+    },
   }
   const billing = load('../lib/actions/billing.ts', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1', email: 'dono@escola.test' }) },
     '@/lib/constants/plans': plans,
     '@/lib/payments': { appBaseUrl: () => 'https://app.test', getPaymentProvider: () => provider },
     '@/lib/payments/pix': pix,
+    '@/lib/payments/reconcile': {
+      reconcileSubscription: async (id, options) => { gateway.reconciled.push([id, options]); return { handled: true } },
+    },
     '@/lib/supabase/server': { createAdminClient: async () => fakeAdmin({ school, subs }, log) },
     '@/lib/timezone': { dateInBR: () => '2026-12-30' },
   })
@@ -152,6 +159,34 @@ test('escola com assinatura ativa não abre outra', async () => {
   assert.deepEqual(gateway.cancelled, [])
 })
 
+test('tentativa anterior já paga não é apagada: confirma o pagamento e não cobra de novo', async () => {
+  const subs = [{ id: 'sub-old', status: 'pending', provider: 'asaas', provider_subscription_id: 'sub_asaas_old' }]
+  const { billing, log, gateway } = setup({
+    school: { ...baseSchool, cnpj: '11222333000181' }, subs, paidCharges: { sub_asaas_old: 'pay_pago' },
+  })
+  const result = await billing.subscriptionCheckout('professional', undefined, 'assinatura')
+  assert.equal(result.ok, true)
+  assert.equal(result.url, 'https://app.test/assinatura?pagamento=enviado')
+  assert.equal(gateway.reconciled.length, 1)
+  assert.equal(gateway.reconciled[0][0], 'sub_asaas_old')
+  assert.equal(gateway.reconciled[0][1].confirmedPaymentId, 'pay_pago')
+  assert.deepEqual(gateway.cancelled, [])
+  assert.deepEqual(gateway.created, [])
+  assert.ok(!log.some((entry) => entry.table === 'saas_subscriptions' && entry.op !== 'select'))
+})
+
+test('sem conseguir conferir a tentativa anterior, não apaga nem abre outra', async () => {
+  const subs = [{ id: 'sub-old', status: 'pending', provider: 'asaas', provider_subscription_id: 'sub_asaas_old' }]
+  const { billing, gateway } = setup({
+    school: { ...baseSchool, cnpj: '11222333000181' }, subs, paidCharges: { sub_asaas_old: new Error('rede') },
+  })
+  const result = await billing.subscriptionCheckout('professional')
+  assert.equal(result.ok, false)
+  assert.match(result.error, /conferir a tentativa anterior/)
+  assert.deepEqual(gateway.cancelled, [])
+  assert.deepEqual(gateway.created, [])
+})
+
 test('o adapter do Asaas usa um cliente por escola e manda o documento', async () => {
   const calls = []
   let existing = null
@@ -184,6 +219,8 @@ test('o adapter do Asaas usa um cliente por escola e manda o documento', async (
     body: { name: 'Escola Lá Maior', cpfCnpj: '11222333000181', email: 'dono@escola.test', externalReference: 'school-1' },
   })
   assert.equal(calls[2].body.customer, 'cus_novo')
+  // Pix e cartão voltam sozinhos para o app depois de pagos.
+  assert.deepEqual(calls[2].body.callback, { successUrl: 'https://app.test/billing/retorno', autoRedirect: true })
 
   calls.length = 0
   existing = 'cus_antigo'
@@ -195,4 +232,60 @@ test('o adapter do Asaas usa um cliente por escola e manda o documento', async (
   calls.length = 0
   await provider.cancelSubscription('sub_1')
   assert.deepEqual(calls[0], { method: 'DELETE', path: '/subscriptions/sub_1', body: undefined })
+})
+
+function asaasWith(routes) {
+  const calls = []
+  const fetch = async (url, init = {}) => {
+    const method = init.method ?? 'GET'
+    const path = url.replace('https://api.asaas.com/v3', '')
+    const body = init.body ? JSON.parse(init.body) : undefined
+    calls.push({ method, path, body })
+    const reply = routes({ method, path, body })
+    if (reply === undefined) throw new Error(`chamada inesperada ${method} ${path}`)
+    const ok = reply.status === undefined
+    return { ok, status: reply.status ?? 200, json: async () => reply.data, text: async () => JSON.stringify(reply.data) }
+  }
+  const { asaasProvider } = load('../lib/payments/asaas.ts', { '@/lib/timezone': { dateInBR: () => '2026-12-30' } }, { fetch, console: { warn: () => {} } })
+  return { provider: asaasProvider('chave-falsa'), calls }
+}
+
+test('se a Asaas recusar o endereço de volta, a assinatura sai sem ele', async () => {
+  const { provider, calls } = asaasWith(({ method, path, body }) => {
+    if (path.startsWith('/customers')) return { data: method === 'GET' ? { data: [{ id: 'cus_1' }] } : { id: 'cus_1' } }
+    if (method === 'POST' && path === '/subscriptions') {
+      return body.callback ? { status: 400, data: { errors: [{ description: 'domínio não cadastrado' }] } } : { data: { id: 'sub_2', status: 'ACTIVE' } }
+    }
+    if (path.startsWith('/subscriptions/sub_2/payments')) return { data: { data: [{ id: 'pay_2', invoiceUrl: 'https://asaas.test/i/2' }] } }
+  })
+  const created = await provider.createSubscription({
+    schoolId: 'school-1', amount: 149, reason: 'Plano', customerName: 'Escola', cpfCnpj: '11222333000181',
+    externalReference: 'ref', backUrl: 'https://app.test/assinatura?pagamento=enviado',
+  })
+  assert.equal(created.subscriptionId, 'sub_2')
+  assert.equal(created.initPoint, 'https://asaas.test/i/2')
+  const posts = calls.filter((c) => c.method === 'POST' && c.path === '/subscriptions')
+  assert.equal(posts.length, 2)
+  assert.ok(posts[0].body.callback)
+  assert.equal(posts[1].body.callback, undefined)
+})
+
+test('a cobrança atual paga é a que já venceu, não a do mês que vem', async () => {
+  const payments = (list) => asaasWith(({ path }) => (path.startsWith('/subscriptions/sub_9/payments') ? { data: { data: list } } : undefined)).provider
+
+  // Primeira cobrança paga; a do mês que vem já foi gerada e está em aberto.
+  const firstPaid = payments([
+    { id: 'pay_jan', status: 'PENDING', dueDate: '2027-01-30' },
+    { id: 'pay_dez', status: 'RECEIVED', dueDate: '2026-12-28' },
+  ])
+  assert.equal(await firstPaid.paidCurrentSubscriptionCharge('sub_9'), 'pay_dez')
+
+  // Mês atual atrasado: a cobrança antiga paga não libera.
+  const overdue = payments([
+    { id: 'pay_nov', status: 'CONFIRMED', dueDate: '2026-11-28' },
+    { id: 'pay_dez', status: 'OVERDUE', dueDate: '2026-12-28' },
+  ])
+  assert.equal(await overdue.paidCurrentSubscriptionCharge('sub_9'), null)
+
+  assert.equal(await payments([]).paidCurrentSubscriptionCharge('sub_9'), null)
 })

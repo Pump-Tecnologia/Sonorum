@@ -7,9 +7,10 @@ import { useActionState, useState } from 'react'
 import { AuthField, AuthInput } from '@/components/auth/AuthField'
 import { AuthSubmit } from '@/components/auth/AuthSubmit'
 import styles from '@/components/auth/auth.module.css'
+import { DOCUMENT_INFO } from '@/components/auth/copy'
 import { signUp } from '@/lib/auth/actions'
 import type { ActionState } from '@/lib/auth/schemas'
-import { PAID_PLANS_ENABLED, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constants/plans'
+import { isSoloPlanId } from '@/lib/constants/plans'
 
 const initial: ActionState = { ok: false }
 
@@ -21,29 +22,20 @@ export function RegisterForm() {
   const [state, action] = useActionState(signUp, initial)
   // Keep only non-sensitive fields in component memory across failed actions.
   // Password stays uncontrolled and is cleared by React's form reset.
-  const [values, setValues] = useState({ schoolName: '', name: '', email: '' })
+  const [values, setValues] = useState({ schoolName: '', name: '', email: '', cpfCnpj: '' })
   const fe = state.fieldErrors ?? {}
-  const params = useSearchParams()
-  // Plano escolhido na landing → com a venda aberta, após o cadastro cai no
-  // checkout dele. solo_free é gratuito (não é "sellable").
-  const plan = params.get('plan')
-  const isPaidPlan = PAID_PLANS_ENABLED && SELLABLE_PLANS.includes(plan as (typeof SELLABLE_PLANS)[number])
-  // Nos planos Solo/Solo Essencial/Solo Pro não existe "escola" — o campo
-  // vira o nome do trabalho do professor.
+  // A página só mostra o formulário com um plano à venda escolhido: depois do
+  // cadastro a pessoa segue direto para o pagamento dele.
+  const plan = useSearchParams().get('plan') ?? ''
+  // Nos planos Solo e Solo Pro não existe "escola": o campo vira o nome do
+  // trabalho do professor.
   const isSolo = isSoloPlanId(plan)
-  // Destino interno alternativo (quando não há plano).
-  const nextParam = params.get('next')
-  const next = nextParam && nextParam.startsWith('/') ? nextParam : null
-  const loginHref = next
-    ? `/login?next=${encodeURIComponent(next)}`
-    : isPaidPlan
-      ? `/login?next=${encodeURIComponent(`/upgrade?plan=${plan}`)}`
-      : '/login'
+  // Quem já tem conta entra e escolhe o plano dentro do app.
+  const loginHref = `/login?next=${encodeURIComponent(`/upgrade?plan=${plan}`)}`
 
   return (
     <form action={action} className={styles.form}>
-      {plan && <input type="hidden" name="plan" value={plan} />}
-      {next && <input type="hidden" name="next" value={next} />}
+      <input type="hidden" name="plan" value={plan} />
       {state.error && <p className={styles.alert} role="alert">{state.error}</p>}
 
       <AuthField
@@ -103,9 +95,22 @@ export function RegisterForm() {
         />
       </AuthField>
 
-      <AuthSubmit pendingLabel={isPaidPlan ? 'Indo para o pagamento…' : 'Criando…'}>
-        {isPaidPlan ? 'Criar conta e ir ao pagamento' : 'Criar conta grátis'}
-      </AuthSubmit>
+      <AuthField label="CPF ou CNPJ de quem paga" htmlFor="cpfCnpj" error={fe.cpfCnpj} info={DOCUMENT_INFO}>
+        <AuthInput
+          id="cpfCnpj"
+          name="cpfCnpj"
+          value={values.cpfCnpj}
+          onChange={(e) => setValues((v) => ({ ...v, cpfCnpj: e.target.value }))}
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={18}
+          placeholder="000.000.000-00"
+          invalid={Boolean(fe.cpfCnpj)}
+          required
+        />
+      </AuthField>
+
+      <AuthSubmit pendingLabel="Indo para o pagamento…">Continuar para o pagamento</AuthSubmit>
 
       <p className={styles.legalLine}>
         Ao criar a conta, você concorda com os{' '}

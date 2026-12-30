@@ -163,6 +163,14 @@ export async function stopImpersonating() {
 }
 
 // Lê o cookie para mostrar o banner
+// Superadmin entrando como esta pessoa para dar suporte. Não vale para o admin
+// da escola entrando como um professor ou aluno dele.
+export async function isSuperadminSupportFor(userId: string): Promise<boolean> {
+  const jar = await cookies()
+  const state = verifyImpersonationState(jar.get(IMPERSONATOR_COOKIE)?.value)
+  return state?.actorRole === 'superadmin' && state.targetId === userId
+}
+
 export async function getImpersonatorId(): Promise<string | null> {
   const jar = await cookies()
   const state = verifyImpersonationState(jar.get(IMPERSONATOR_COOKIE)?.value)
