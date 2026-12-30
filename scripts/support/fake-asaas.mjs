@@ -4,9 +4,22 @@ import { createServer } from 'node:http'
 
 export const PARENT_KEY = 'chave-principal-de-teste'
 
+// Só o necessário para conferir o envio de documento: os campos de texto e se veio arquivo.
+function multipart(raw) {
+  const fields = {}
+  let hasFile = false
+  for (const part of raw.split(/--[^\r\n]+/)) {
+    const name = part.match(/name="([^"]+)"/)?.[1]
+    if (!name) continue
+    if (/filename="/.test(part)) hasFile = true
+    else fields[name] = part.split('\r\n\r\n')[1]?.replace(/\r\n$/, '') ?? ''
+  }
+  return { multipart: true, fields, hasFile }
+}
+
 export async function startFakeAsaas() {
   const state = {
-    accounts: [], customers: [], payments: [], requests: [], documents: [],
+    accounts: [], customers: [], payments: [], requests: [], documents: [], transfers: [],
     /** Próximas respostas forçadas: { match: 'POST /payments', status, body, afterWork }. */
     failures: [],
     nextId: 1,
@@ -31,6 +44,32 @@ export async function startFakeAsaas() {
     if (!account) return [401, problem('invalid_access_token', 'Chave inválida')]
     if (path === '/myAccount/status') return [200, { id: account.id, general: account.general }]
     if (path === '/myAccount/documents') return [200, { rejectReasons: null, data: state.documents }]
+    const documentId = path.match(/^\/myAccount\/documents\/([^/]+)$/)?.[1]
+    if (documentId && method === 'POST') {
+      const group = state.documents.find((item) => item.id === documentId)
+      if (!group) return [404, {}]
+      if (!body?.multipart || !body.fields.type || !body.hasFile) return [400, problem('invalid_document', 'Envie o arquivo.')]
+      group.status = 'PENDING'
+      group.sentType = body.fields.type
+      return [200, { id: documentId, status: 'PENDING' }]
+    }
+    if (path === '/myAccount/commercialInfo/' || path === '/myAccount/commercialInfo') {
+      return [200, { cpfCnpj: account.cpfCnpj, name: account.name, personType: account.cpfCnpj.length === 11 ? 'FISICA' : 'JURIDICA' }]
+    }
+    if (path === '/finance/balance') return [200, { balance: account.balance ?? 0 }]
+    if (path === '/transfers' && method === 'POST') {
+      const balance = account.balance ?? 0
+      if (!(body.value > 0) || body.value > balance) return [400, problem('insufficient_balance', 'Saldo insuficiente para a transferência.')]
+      if (account.missingPixKey) return [400, problem('invalid_pixAddressKey', 'Chave Pix não encontrada.')]
+      account.balance = Math.round((balance - body.value) * 100) / 100
+      const transfer = { id: newId('tra'), owner: account.id, status: 'PENDING', value: body.value, netValue: body.value, transferFee: 0, dateCreated: '2026-12-15', failReason: null, ...body }
+      state.transfers.push(transfer)
+      return [200, transfer]
+    }
+    if (path === '/transfers') {
+      const limit = Number(query.get('limit') ?? 10)
+      return [200, { object: 'list', data: state.transfers.filter((item) => item.owner === account.id).slice(-limit).reverse() }]
+    }
 
     if (path === '/customers' && method === 'POST') {
       if (!body.name || !body.cpfCnpj) return [400, problem('invalid_cpfCnpj', 'O CPF/CNPJ deve ser informado.')]
@@ -72,7 +111,7 @@ export async function startFakeAsaas() {
     let raw = ''
     for await (const chunk of req) raw += chunk
     const url = new URL(req.url, 'http://localhost')
-    const body = raw ? JSON.parse(raw) : undefined
+    const body = !raw ? undefined : String(req.headers['content-type']).startsWith('multipart/') ? multipart(raw) : JSON.parse(raw)
     state.requests.push({ call: `${req.method} ${url.pathname}`, body })
     const index = state.failures.findIndex((item) => `${req.method} ${url.pathname}`.startsWith(item.match))
     const failure = index >= 0 ? state.failures.splice(index, 1)[0] : null

@@ -33,7 +33,10 @@ beforeEach(async () => {
     STUDENT_BILLING_ENABLED: 'true', NEXT_PUBLIC_APP_URL: 'https://app.teste.local',
   })
   db = createMemoryDb({
-    schools: [SCHOOL, OTHER_SCHOOL].map((id) => ({ id, asaas_status: 'none', asaas_account_id: null, updated_at: OLD })),
+    schools: [SCHOOL, OTHER_SCHOOL].map((id) => ({
+      id, asaas_status: 'none', asaas_account_id: null, updated_at: OLD,
+      plan_type: 'professional', expiration_date: null, feature_overrides: { studentBilling: true },
+    })),
     charges: [], student_payers: [], school_asaas_credentials: [], enrollments: [],
   })
   notices = []
@@ -44,7 +47,10 @@ beforeEach(async () => {
     '@/lib/payments': { appBaseUrl: () => process.env.NEXT_PUBLIC_APP_URL },
     '@/lib/security/rate-limit': { clientIp: async () => '127.0.0.1', rateLimit: async () => ({ ok: true }) },
     '@/lib/auth/session': { getCurrentUser: async () => ({ id: 'admin', role: 'admin', schoolId: SCHOOL }) },
-    '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
+    '@/lib/auth/plan': {
+      getPlanContext: async () => ({ features: { financial: true, studentBilling: true } }),
+      effectivePlanFeatures: (planType, _expiration, overrides) => load('@/lib/constants/plans').planFeatures(planType, overrides),
+    },
     'next/cache': { revalidatePath: () => {} },
     'next/server': { NextResponse: { json: (data, init) => ({ status: init?.status ?? 200, data }) } },
   })
@@ -192,6 +198,15 @@ test('sem STUDENT_BILLING_ENABLED, as actions da cobrança recusam e nada vai ao
   assert.deepEqual(await actions.emitCharge({ ok: false }, form), denied)
   assert.equal(asaas.state.accounts.length, 0)
   assert.equal(asaas.calls('POST /customers').length, 0)
+})
+
+test('escola que o superadmin não liberou não emite, mesmo com a conta aprovada', async () => {
+  await activeSchool()
+  const id = addCharge()
+  school().feature_overrides = null
+  assert.equal((await charges().sendCharges(SCHOOL, [id])).sent, 0)
+  assert.equal(asaas.calls('POST /payments').length, 0)
+  assert.equal((await accounts().getBillingAccount(SCHOOL)).enabled, false)
 })
 
 test('não emite a cobrança de outra escola', async () => {

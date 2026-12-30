@@ -190,3 +190,53 @@ export function httpsUrl(value: string | null | undefined): string | null {
     return null
   }
 }
+
+// ── Documentos da conta (BaaS) ───────────────────────────────────────────────
+
+/** Formatos que a escola pode enviar quando o Asaas não manda link. */
+export const ACCOUNT_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const
+
+/** Grupos que ainda esperam um arquivo da escola. */
+export function needsDocument(status: string): boolean {
+  return status === 'NOT_SENT' || status === 'REJECTED' || status === 'EXPIRED'
+}
+
+// ── Saque ────────────────────────────────────────────────────────────────────
+
+/**
+ * Tipo da chave Pix do próprio titular. O saque só vai para o CPF/CNPJ dono da
+ * conta: assim, quem entrar no painel da escola não consegue mandar o dinheiro
+ * para outra pessoa. Null quando o documento não é um CPF ou CNPJ válido.
+ */
+export function holderPixKey(cpfCnpj: string): { key: string; type: 'CPF' | 'CNPJ' } | null {
+  const doc = normalizeDocument(cpfCnpj)
+  if (doc.length === 11 && isValidCpf(doc)) return { key: doc, type: 'CPF' }
+  if (doc.length === 14 && isValidCnpj(doc)) return { key: doc, type: 'CNPJ' }
+  return null
+}
+
+/** CPF ou CNPJ com o meio escondido, para a escola reconhecer para onde vai o saque. */
+export function maskedDocument(cpfCnpj: string): string {
+  const doc = normalizeDocument(cpfCnpj)
+  if (doc.length === 11) return `***.${doc.slice(3, 6)}.${doc.slice(6, 9)}-**`
+  if (doc.length === 14) return `${doc.slice(0, 2)}.***.***/${doc.slice(8, 12)}-${doc.slice(12)}`
+  return `final ${doc.slice(-3)}`
+}
+
+const WITH_THOUSANDS = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/
+const PLAIN_AMOUNT = /^\d+([.,]\d{1,2})?$/
+
+/**
+ * Valor digitado pela escola ("1.234,56", "1234,56" ou "1234.56") em reais.
+ * Null quando não é um valor positivo com até dois centavos.
+ */
+export function parseAmount(text: string): number | null {
+  const raw = text.trim().replace(/^R\$\s*/i, '')
+  let normalized: string
+  if (WITH_THOUSANDS.test(raw)) normalized = raw.replace(/\./g, '').replace(',', '.')
+  else if (PLAIN_AMOUNT.test(raw)) normalized = raw.replace(',', '.')
+  else return null
+  const value = Number(normalized)
+  return Number.isFinite(value) && value > 0 ? cents(value) / 100 : null
+}
+

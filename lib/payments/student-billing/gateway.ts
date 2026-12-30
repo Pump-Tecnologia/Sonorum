@@ -4,7 +4,8 @@ import { asaasRequest, AsaasError } from '@/lib/payments/asaas-client'
 import type { GatewayPayment, PaymentDraft } from '@/lib/payments/student-billing/rules'
 
 // Endpoints do Asaas usados na cobrança dos alunos. Conferidos na documentação
-// oficial em 15/12/2026. Nada aqui lê ou grava no nosso banco.
+// oficial em 15/12/2026 (documentos, saldo e saque em 30/12/2026, para o BaaS).
+// Nada aqui lê ou grava no nosso banco.
 
 // A chave da conta nova só aparece nesta resposta: vale esperar mais.
 const CREATE_ACCOUNT_TIMEOUT_MS = 45_000
@@ -88,14 +89,18 @@ export async function getGeneralStatus(apiKey: string): Promise<string | null> {
 export interface DocumentGroup {
   id: string
   status: string
+  /** Tipo pedido pelo Asaas (IDENTIFICATION, SOCIAL_CONTRACT...). Vai junto no envio pela API. */
+  type: string | null
   title: string
   description: string | null
+  /** Link do Asaas (documento e selfie). Sem ele, o arquivo vai pela API. */
   onboardingUrl: string | null
 }
 
 interface DocumentGroupResponse {
   id?: string
   status?: string
+  type?: string
   title?: string
   description?: string
   onboardingUrl?: string
@@ -106,10 +111,90 @@ export async function listDocumentGroups(apiKey: string): Promise<DocumentGroup[
   return (body.data ?? []).map((group, index) => ({
     id: group.id ?? String(index),
     status: group.status ?? 'PENDING',
+    type: group.type ?? null,
     title: group.title ?? 'Documento',
     description: group.description ?? null,
     onboardingUrl: group.onboardingUrl ?? null,
   }))
+}
+
+// Arquivo pode ser grande e a rede lenta: vale esperar mais que o normal.
+const UPLOAD_TIMEOUT_MS = 60_000
+
+/** Envia o arquivo de um grupo de documentos que não tem link do Asaas (BaaS). */
+export async function uploadDocument(apiKey: string, groupId: string, type: string, file: File): Promise<void> {
+  const form = new FormData()
+  form.append('type', type)
+  form.append('documentFile', file, file.name)
+  await asaasRequest(apiKey, 'POST', `/myAccount/documents/${encodeURIComponent(groupId)}`, form, UPLOAD_TIMEOUT_MS)
+}
+
+// ── Saldo e saque ────────────────────────────────────────────────────────────
+
+export async function getBalance(apiKey: string): Promise<number> {
+  const body = await asaasRequest<{ balance?: number | null }>(apiKey, 'GET', '/finance/balance')
+  if (typeof body.balance !== 'number') throw new AsaasError('Asaas devolveu o saldo sem valor', 0)
+  return body.balance
+}
+
+export interface AccountHolder {
+  /** Só dígitos e letras, como o Asaas guarda. */
+  cpfCnpj: string
+  name: string | null
+}
+
+/** Titular da conta da escola, para o saque ir só para o CPF/CNPJ dele. */
+export async function getAccountHolder(apiKey: string): Promise<AccountHolder> {
+  const body = await asaasRequest<{ cpfCnpj?: string | null; name?: string | null }>(apiKey, 'GET', '/myAccount/commercialInfo/')
+  if (!body.cpfCnpj) throw new AsaasError('Asaas devolveu a conta sem CPF/CNPJ', 0)
+  return { cpfCnpj: body.cpfCnpj, name: body.name ?? null }
+}
+
+export interface Transfer {
+  id: string
+  status: string
+  value: number
+  netValue: number | null
+  transferFee: number | null
+  dateCreated: string | null
+  failReason: string | null
+}
+
+interface TransferResponse {
+  id?: string
+  status?: string
+  value?: number | null
+  netValue?: number | null
+  transferFee?: number | null
+  dateCreated?: string | null
+  failReason?: string | null
+}
+
+function toTransfer(body: TransferResponse): Transfer {
+  if (!body.id) throw new AsaasError('Asaas devolveu a transferência sem id', 0)
+  return {
+    id: body.id,
+    status: body.status ?? 'PENDING',
+    value: Number(body.value ?? 0),
+    netValue: body.netValue ?? null,
+    transferFee: body.transferFee ?? null,
+    dateCreated: body.dateCreated ?? null,
+    failReason: body.failReason ?? null,
+  }
+}
+
+export type PixKeyType = 'CPF' | 'CNPJ'
+
+export async function createPixTransfer(
+  apiKey: string,
+  input: { value: number; pixAddressKey: string; pixAddressKeyType: PixKeyType; description: string },
+): Promise<Transfer> {
+  return toTransfer(await asaasRequest<TransferResponse>(apiKey, 'POST', '/transfers', { ...input, scheduleDate: null }))
+}
+
+export async function listTransfers(apiKey: string, limit: number): Promise<Transfer[]> {
+  const body = await asaasRequest<{ data?: TransferResponse[] }>(apiKey, 'GET', `/transfers?limit=${limit}`)
+  return (body.data ?? []).filter((item) => item.id).map(toTransfer)
 }
 
 export interface CustomerInput {

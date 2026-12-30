@@ -50,12 +50,16 @@ export async function asaasRequest<T>(
 ): Promise<T> {
   // O caminho sem a busca vai para a mensagem de erro; a busca pode ter dado pessoal.
   const label = `${method} ${path.split('?')[0]}`
+  // Arquivo (envio de documento) vai como multipart: o fetch monta o cabeçalho.
+  const isForm = body instanceof FormData
+  const headers: Record<string, string> = { access_token: apiKey, 'User-Agent': 'Sonorum' }
+  if (!isForm) headers['Content-Type'] = 'application/json'
   let res: Response
   try {
     res = await fetch(`${asaasApiBase()}${path}`, {
       method,
-      headers: { access_token: apiKey, 'Content-Type': 'application/json', 'User-Agent': 'Sonorum' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     })

@@ -1,29 +1,29 @@
 import { notFound, redirect } from 'next/navigation'
 
 import { PageHeader } from '@/components/app/PageHeader'
+import { PayoutCard } from '@/components/billing/PayoutCard'
 import { SchoolAccountForm } from '@/components/billing/SchoolAccountForm'
 import { SchoolAccountStatus } from '@/components/billing/SchoolAccountStatus'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
 import { getBillingAccount, getPendingDocuments } from '@/lib/payments/student-billing/accounts'
-import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import { schoolHasStudentBilling } from '@/lib/payments/student-billing/config'
+import { getPayoutSummary } from '@/lib/payments/student-billing/payouts'
 import { httpsUrl } from '@/lib/payments/student-billing/rules'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Recebimento automático' }
 
 export default async function BillingAccountPage() {
-  if (!isStudentBillingEnabled()) notFound()
   const [user, plan] = await Promise.all([getCurrentUser(), getPlanContext()])
+  if (!schoolHasStudentBilling(plan.features)) notFound()
   if (user?.role !== 'admin' || !user.schoolId) redirect('/admin')
-  // O Financeiro já explica o que muda de plano.
-  if (!plan.features.financial) redirect('/financial')
 
   const account = await getBillingAccount(user.schoolId)
   const header = (
     <PageHeader
       title="Recebimento automático"
-      info="O aluno paga por Pix, boleto ou cartão e a cobrança muda para paga sozinha. O dinheiro cai na conta da escola no Asaas, que desconta uma tarifa por pagamento recebido."
+      info="O aluno paga por Pix, boleto ou cartão e a cobrança muda para paga sozinha. O dinheiro fica no saldo da escola, aqui mesmo, até o saque. O Asaas desconta uma tarifa por pagamento recebido."
       back={{ href: '/admin/settings', label: 'Configurações' }}
     />
   )
@@ -39,7 +39,10 @@ export default async function BillingAccountPage() {
     )
   }
 
-  const documents = account.status === 'pending' ? await getPendingDocuments(user.schoolId) : []
+  const [documents, payout] = await Promise.all([
+    account.status === 'pending' ? getPendingDocuments(user.schoolId) : [],
+    account.status === 'active' ? getPayoutSummary(user.schoolId) : null,
+  ])
   return (
     <>
       {header}
@@ -47,6 +50,7 @@ export default async function BillingAccountPage() {
         status={account.status}
         documents={documents?.map((doc) => ({ id: doc.id, title: doc.title, status: doc.status, url: httpsUrl(doc.onboardingUrl) })) ?? null}
       />
+      {account.status === 'active' && <PayoutCard summary={payout} />}
     </>
   )
 }

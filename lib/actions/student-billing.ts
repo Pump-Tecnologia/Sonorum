@@ -6,13 +6,18 @@ import type { z } from 'zod'
 import { getImpersonatorId } from '@/lib/actions/impersonate'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
-import { refreshAccountStatus, registerSchoolAccount } from '@/lib/payments/student-billing/accounts'
+import { RESOURCE_FILE_MAX_BYTES, RESOURCE_FILE_MAX_MB } from '@/lib/constants/uploads'
+import {
+  getBillingAccount, refreshAccountStatus, registerSchoolAccount, sendSchoolDocument,
+} from '@/lib/payments/student-billing/accounts'
 import { sendCharges } from '@/lib/payments/student-billing/charges'
-import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import { isStudentBillingEnabled, schoolHasStudentBilling } from '@/lib/payments/student-billing/config'
 import { savePayer } from '@/lib/payments/student-billing/payers'
-import { isUuid } from '@/lib/payments/student-billing/rules'
+import { requestPayout } from '@/lib/payments/student-billing/payouts'
+import { ACCOUNT_DOCUMENT_TYPES, isUuid, parseAmount } from '@/lib/payments/student-billing/rules'
 import { payerSchema, schoolAccountSchema } from '@/lib/payments/student-billing/schema'
 import { rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/security/rate-limit'
+import { matchesDeclaredMime } from '@/lib/storage/validate'
 import { createClient } from '@/lib/supabase/server'
 
 export type BillingActionState = {
@@ -34,7 +39,7 @@ async function billingAdmin(): Promise<BillingAdmin | null> {
   const me = await getCurrentUser()
   if (me?.role !== 'admin' || !me.schoolId) return null
   const { features } = await getPlanContext()
-  return features.financial ? { userId: me.id, schoolId: me.schoolId } : null
+  return schoolHasStudentBilling(features) ? { userId: me.id, schoolId: me.schoolId } : null
 }
 
 function fieldErrors(error: z.ZodError): Record<string, string> {
@@ -51,13 +56,17 @@ function logFailure(action: string, schoolId: string, error: unknown): void {
   console.error(`[cobranca] ${action}`, schoolId, error instanceof Error ? error.message : 'erro')
 }
 
+/** Ações sobre a conta e o dinheiro da escola: nunca pelo suporte no modo “Entrar como”. */
+async function isImpersonated(admin: BillingAdmin): Promise<boolean> {
+  const impersonator = await getImpersonatorId()
+  return Boolean(impersonator && impersonator !== admin.userId)
+}
+
 /** Abre a conta da escola no Asaas. */
 export async function registerBillingAccount(_prev: BillingActionState, formData: FormData): Promise<BillingActionState> {
   const admin = await billingAdmin()
   if (!admin) return { ok: false, error: 'Acesso negado.' }
-  // Abrir conta em nome de alguém é só da própria escola, nunca do suporte.
-  const impersonator = await getImpersonatorId()
-  if (impersonator && impersonator !== admin.userId) {
+  if (await isImpersonated(admin)) {
     return { ok: false, error: 'Só a própria escola pode abrir a conta. Saia do modo “Entrar como”.' }
   }
 
@@ -167,4 +176,62 @@ export async function emitCharge(_prev: BillingActionState, formData: FormData):
     logFailure('emissão', admin.schoolId, error)
     return { ok: false, error: UNAVAILABLE }
   }
+}
+
+const DOCUMENT_GROUP_ID = /^[\w-]{1,100}$/
+
+/** Envia ao Asaas um documento pedido sem link (BaaS: a escola não entra no Asaas). */
+export async function sendBillingDocument(_prev: BillingActionState, formData: FormData): Promise<BillingActionState> {
+  const admin = await billingAdmin()
+  if (!admin) return { ok: false, error: 'Acesso negado.' }
+  if (await isImpersonated(admin)) {
+    return { ok: false, error: 'Só a própria escola envia os documentos. Saia do modo “Entrar como”.' }
+  }
+  const groupId = text(formData, 'documentId')
+  const file = formData.get('file')
+  if (!DOCUMENT_GROUP_ID.test(groupId)) return { ok: false, error: 'Documento inválido.' }
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'Escolha o arquivo.' }
+  if (file.size > RESOURCE_FILE_MAX_BYTES) return { ok: false, error: `O arquivo passa de ${RESOURCE_FILE_MAX_MB} MB.` }
+  const accepted = (ACCOUNT_DOCUMENT_TYPES as readonly string[]).includes(file.type)
+  if (!accepted || !(await matchesDeclaredMime(file))) return { ok: false, error: 'Envie em PDF, JPG ou PNG.' }
+
+  const limit = await rateLimit(`asaas-document:${admin.schoolId}`, 20, 60 * 60 * 1000)
+  if (!limit.ok) return { ok: false, error: RATE_LIMIT_MESSAGE }
+
+  try {
+    const result = await sendSchoolDocument(admin.schoolId, groupId, file)
+    if (!result.ok) return result
+  } catch (error) {
+    logFailure('envio de documento', admin.schoolId, error)
+    return { ok: false, error: UNAVAILABLE }
+  }
+  revalidatePath(SETTINGS_PATH)
+  return { ok: true }
+}
+
+/** Manda o saldo (ou parte dele) por Pix para o CPF/CNPJ do titular da conta. */
+export async function requestBillingPayout(_prev: BillingActionState, formData: FormData): Promise<BillingActionState> {
+  const admin = await billingAdmin()
+  if (!admin) return { ok: false, error: 'Acesso negado.' }
+  if (await isImpersonated(admin)) {
+    return { ok: false, error: 'Só a própria escola pede saque. Saia do modo “Entrar como”.' }
+  }
+  const value = parseAmount(text(formData, 'value'))
+  if (value === null) return { ok: false, fieldErrors: { value: 'Informe um valor, por exemplo 150,00.' } }
+
+  try {
+    if ((await getBillingAccount(admin.schoolId)).status !== 'active') {
+      return { ok: false, error: 'A conta ainda não foi aprovada.' }
+    }
+    // Um saque por minuto: dois cliques seguidos não viram dois saques.
+    const limit = await rateLimit(`asaas-payout:${admin.schoolId}`, 1, 60 * 1000)
+    if (!limit.ok) return { ok: false, error: 'Aguarde um minuto para pedir outro saque.' }
+    const result = await requestPayout(admin.schoolId, value)
+    if (!result.ok) return result
+  } catch (error) {
+    logFailure('saque', admin.schoolId, error)
+    return { ok: false, error: UNAVAILABLE }
+  }
+  revalidatePath(SETTINGS_PATH)
+  return { ok: true }
 }
