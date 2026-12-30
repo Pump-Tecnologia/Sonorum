@@ -11,6 +11,7 @@ import { InfoButton } from '@/components/ds/InfoButton'
 import { MoreMenu } from '@/components/ds/MoreMenu'
 import { StatusPill } from '@/components/ds/StatusPill'
 import dsStyles from '@/components/ds/ds.module.css'
+import { SUPPORT_EMAIL } from '@/lib/constants/student-billing'
 import { ChargeCreator, type StudentPlanOption } from '@/components/financial/ChargeCreator'
 import { ChargeStatusForm } from '@/components/financial/ChargeStatusForm'
 import { EmitChargeButton } from '@/components/financial/EmitChargeButton'
@@ -26,7 +27,7 @@ import { effectiveChargeStatus } from '@/lib/finance'
 import { monthRange } from '@/lib/format'
 import { waLink } from '@/lib/notifications/whatsapp'
 import { appBaseUrl } from '@/lib/payments'
-import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import { schoolHasStudentBilling } from '@/lib/payments/student-billing/config'
 import { DUPLICATED, isPaidAtGateway } from '@/lib/payments/student-billing/rules'
 import { createClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
@@ -116,7 +117,7 @@ export default async function FinancialPage({
 
   const hasPix = Boolean(school?.pix_key)
   // Conta da escola aprovada no Asaas: as cobranças saem com Pix, boleto e cartão.
-  const emitsCharges = isStudentBillingEnabled() && school?.asaas_status === 'active'
+  const emitsCharges = schoolHasStudentBilling(plan.features) && school?.asaas_status === 'active'
   const { data: payerRows } = emitsCharges
     ? await supabase.from('student_payers').select('student_id').eq('school_id', schoolId)
     : { data: null }
@@ -265,7 +266,7 @@ export default async function FinancialPage({
                         <span className={styles.titleRow}>
                           <StatusPill tone="danger">Pago duas vezes</StatusPill>
                           <InfoButton label="Sobre o pagamento em dobro" align="end">
-                            A escola marcou esta cobrança como paga e o aluno também pagou pelo Asaas. Se recebeu os dois, devolva o segundo pela conta da escola no Asaas.
+                            A escola marcou esta cobrança como paga e o aluno também pagou pelo recebimento automático. Para devolver o segundo pagamento, escreva para {SUPPORT_EMAIL}.
                           </InfoButton>
                         </span>
                       ) : (

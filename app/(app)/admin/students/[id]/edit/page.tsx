@@ -6,7 +6,7 @@ import { StudentPayerForm } from '@/components/admin/StudentPayerForm'
 import { getPlanContext } from '@/lib/auth/plan'
 import { getCurrentUser } from '@/lib/auth/session'
 import { getBillingAccount } from '@/lib/payments/student-billing/accounts'
-import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import { schoolHasStudentBilling } from '@/lib/payments/student-billing/config'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Editar aluno' }
@@ -41,9 +41,8 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
 // Só aparece quando a escola já tem conta no Asaas, que é para onde o CPF vai.
 async function loadPayer(studentId: string) {
   const hidden = { visible: false, data: null }
-  if (!isStudentBillingEnabled()) return hidden
   const [user, plan] = await Promise.all([getCurrentUser(), getPlanContext()])
-  if (user?.role !== 'admin' || !user.schoolId || !plan.features.financial) return hidden
+  if (user?.role !== 'admin' || !user.schoolId || !schoolHasStudentBilling(plan.features)) return hidden
   if (!(await getBillingAccount(user.schoolId)).hasAccount) return hidden
 
   const supabase = await createClient()

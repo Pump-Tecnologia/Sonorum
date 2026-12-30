@@ -1,19 +1,20 @@
 import 'server-only'
 
+import { SUPPORT_EMAIL } from '@/lib/constants/student-billing'
 import { appBaseUrl } from '@/lib/payments'
+import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { AsaasError } from '@/lib/payments/asaas-client'
-import { schoolWebhookToken } from '@/lib/payments/student-billing/config'
+import { schoolHasStudentBilling, schoolWebhookToken } from '@/lib/payments/student-billing/config'
 import {
-  createSubaccount, getGeneralStatus, listDocumentGroups, type DocumentGroup, type SubaccountInput,
+  createSubaccount, getGeneralStatus, listDocumentGroups, uploadDocument, type DocumentGroup, type SubaccountInput,
 } from '@/lib/payments/student-billing/gateway'
-import { accountStatusFrom, type AccountStatus } from '@/lib/payments/student-billing/rules'
+import { accountStatusFrom, needsDocument, type AccountStatus } from '@/lib/payments/student-billing/rules'
 import type { SchoolAccountInput } from '@/lib/payments/student-billing/schema'
 import { decryptSecret, encryptSecret } from '@/lib/security/crypto'
 import { createAdminClient } from '@/lib/supabase/server'
 
 type Admin = Awaited<ReturnType<typeof createAdminClient>>
 
-const SUPPORT_EMAIL = 'suporte@sonorum.com.br'
 /** Depois disso, um cadastro que ficou no meio do caminho pode ser refeito. */
 const STALE_CLAIM_MS = 10 * 60 * 1000
 
@@ -21,6 +22,8 @@ export interface BillingAccount {
   status: AccountStatus
   /** A conta já existe no Asaas (mesmo que ainda em análise). */
   hasAccount: boolean
+  /** A escola pode usar o recebimento automático (função ligada e escola liberada). */
+  enabled: boolean
 }
 
 export type RegisterResult = { ok: true } | { ok: false; error: string }
@@ -29,13 +32,15 @@ export async function getBillingAccount(schoolId: string): Promise<BillingAccoun
   const admin = await createAdminClient()
   const { data, error } = await admin
     .from('schools')
-    .select('asaas_status, asaas_account_id')
+    .select('asaas_status, asaas_account_id, plan_type, expiration_date, feature_overrides')
     .eq('id', schoolId)
     .maybeSingle()
   if (error) throw error
+  const features = effectivePlanFeatures(data?.plan_type, data?.expiration_date, data?.feature_overrides)
   return {
     status: (data?.asaas_status ?? 'none') as AccountStatus,
     hasAccount: Boolean(data?.asaas_account_id),
+    enabled: schoolHasStudentBilling(features),
   }
 }
 
@@ -92,10 +97,10 @@ async function releaseSchool(admin: Admin, schoolId: string): Promise<void> {
 
 function registrationError(error: unknown): string {
   if (error instanceof AsaasError && error.status === 400) {
-    return error.description ?? 'O Asaas recusou os dados. Confira e tente de novo.'
+    return error.description ?? 'A instituição de pagamento recusou os dados. Confira e tente de novo.'
   }
   if (error instanceof AsaasError && error.status === 0) {
-    return `O Asaas não respondeu. Tente de novo em alguns minutos. Se aparecer que o documento já está em uso, escreva para ${SUPPORT_EMAIL}.`
+    return `A instituição de pagamento não respondeu. Tente de novo em alguns minutos. Se aparecer que o documento já está em uso, escreva para ${SUPPORT_EMAIL}.`
   }
   return `Não foi possível abrir a conta agora. Tente de novo ou escreva para ${SUPPORT_EMAIL}.`
 }
@@ -169,4 +174,26 @@ export async function getPendingDocuments(schoolId: string): Promise<DocumentGro
     console.error('[cobranca] falha ao listar documentos', schoolId, error instanceof Error ? error.message : 'erro')
     return null
   }
+}
+
+/**
+ * Envia o arquivo de um documento que o Asaas pediu sem link. O tipo vem do próprio
+ * Asaas, nunca do navegador. Quem chama já conferiu o arquivo.
+ */
+export async function sendSchoolDocument(schoolId: string, groupId: string, file: File): Promise<RegisterResult> {
+  const apiKey = await getSchoolApiKey(schoolId)
+  if (!apiKey) return { ok: false, error: 'A escola ainda não tem conta.' }
+  const group = (await listDocumentGroups(apiKey)).find((item) => item.id === groupId)
+  if (!group?.type || group.onboardingUrl || !needsDocument(group.status)) {
+    return { ok: false, error: 'Este documento não espera arquivo agora. Atualize a página.' }
+  }
+  try {
+    await uploadDocument(apiKey, group.id, group.type, file)
+  } catch (error) {
+    if (error instanceof AsaasError && error.status === 400) {
+      return { ok: false, error: error.description ?? 'A instituição de pagamento recusou o arquivo. Confira e envie de novo.' }
+    }
+    throw error
+  }
+  return { ok: true }
 }

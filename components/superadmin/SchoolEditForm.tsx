@@ -28,6 +28,7 @@ const FEATURE_LABELS: Record<OverridableFeature, string> = {
   transcription: 'Transcrição IA',
   branding: 'Marca da escola',
   whatsappOfficial: 'WhatsApp oficial',
+  studentBilling: 'Recebimento automático',
 }
 
 // '' segue o plano, 'on' força ativar e 'off' força desativar

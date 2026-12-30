@@ -20,7 +20,7 @@ export function BillingAccountCard({ status }: { status: AccountStatus }) {
       <div className="mb-4 flex items-center gap-1">
         <h2 className="sn-card-title">Recebimento automático</h2>
         <InfoButton label="Sobre o recebimento automático" align="end">
-          O aluno paga por Pix, boleto ou cartão e a cobrança muda para paga sozinha. O dinheiro cai na conta da escola no Asaas, que desconta uma tarifa por pagamento recebido.
+          O aluno paga por Pix, boleto ou cartão e a cobrança muda para paga sozinha. O dinheiro fica no saldo da escola, aqui no Sonorum, até o saque. A instituição de pagamento desconta uma tarifa por pagamento recebido.
         </InfoButton>
       </div>
       <div className="sn-subpanel flex flex-wrap items-center justify-between gap-2">

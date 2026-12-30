@@ -2,6 +2,8 @@ import 'server-only'
 
 import { createHmac } from 'node:crypto'
 
+import type { PlanFeatures } from '@/lib/constants/plans'
+
 /**
  * Cobrança das mensalidades pelo Asaas. Desligada por padrão: só aparece para as
  * escolas com STUDENT_BILLING_ENABLED=true e as duas chaves do servidor presentes.
@@ -13,6 +15,14 @@ export function isStudentBillingEnabled(): boolean {
     Boolean(process.env.ASAAS_API_KEY) &&
     Boolean(process.env.SECRETS_ENC_KEY)
   )
+}
+
+/**
+ * A escola usa o recebimento automático: a função está ligada, o plano tem o
+ * Financeiro e o superadmin liberou esta escola (recurso "Recebimento automático").
+ */
+export function schoolHasStudentBilling(features: Pick<PlanFeatures, 'financial' | 'studentBilling'>): boolean {
+  return isStudentBillingEnabled() && features.financial && features.studentBilling
 }
 
 /**

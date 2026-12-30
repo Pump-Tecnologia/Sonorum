@@ -117,7 +117,7 @@ async function sendCharge(admin: Admin, apiKey: string, charge: ChargeRow, custo
       .eq('asaas_status', SENDING)
     console.error('[cobranca] falha ao emitir', charge.id, error instanceof Error ? error.message : 'erro')
     const reason = error instanceof AsaasError && error.status === 400 ? error.description : null
-    return { ...EMPTY_SUMMARY, failed: 1, error: reason ?? 'O Asaas não respondeu. Tente de novo em alguns minutos.' }
+    return { ...EMPTY_SUMMARY, failed: 1, error: reason ?? 'A instituição de pagamento não respondeu. Tente de novo em alguns minutos.' }
   }
 
   // Se esta gravação falhar, o marcador SENDING fica e o próximo envio reencontra
@@ -137,13 +137,14 @@ async function sendCharge(admin: Admin, apiKey: string, charge: ChargeRow, custo
 
 /**
  * Emite no Asaas as cobranças em aberto que ainda não estão lá. Não faz nada se a
- * função estiver desligada ou a conta da escola não estiver aprovada: nesses casos
+ * função estiver desligada, a escola não estiver liberada ou a conta dela não
+ * estiver aprovada: nesses casos
  * a cobrança continua com o Pix da própria escola. Quem chama já validou a escola.
  */
 export async function sendCharges(schoolId: string, chargeIds: string[]): Promise<SendSummary> {
   if (!isStudentBillingEnabled() || chargeIds.length === 0) return EMPTY_SUMMARY
   const account = await getBillingAccount(schoolId)
-  if (account.status !== 'active') return EMPTY_SUMMARY
+  if (!account.enabled || account.status !== 'active') return EMPTY_SUMMARY
   const apiKey = await getSchoolApiKey(schoolId)
   if (!apiKey) return EMPTY_SUMMARY
 

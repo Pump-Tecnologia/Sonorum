@@ -12,6 +12,9 @@ export interface PlanFeatures {
   transcription: boolean // transcrição de cifra por IA (exclusivo Premium)
   branding: boolean // logo e cores da marca personalizados (exclusivo Premium)
   whatsappOfficial: boolean // envio automático pelo WhatsApp oficial (exclusivo Premium)
+  // Recebimento automático pela conta da escola no Asaas. Nenhum plano libera:
+  // o superadmin ativa escola por escola (o Asaas limita o período de avaliação).
+  studentBilling: boolean
 }
 
 export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
@@ -25,6 +28,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: false,
     branding: false,
     whatsappOfficial: false,
+    studentBilling: false,
   },
   basic: {
     label: 'Básico',
@@ -36,6 +40,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: false,
     branding: false,
     whatsappOfficial: false,
+    studentBilling: false,
   },
   // Planos do professor autônomo (sem escola/equipe): "escola de 1 pessoa só".
   // solo_free é a porta de entrada gratuita (espelha o 'free' da escola:
@@ -51,6 +56,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: false,
     branding: false,
     whatsappOfficial: false,
+    studentBilling: false,
   },
   // Preço fixo, sem depender de quantidade de aluno — teto real é a agenda do
   // professor, não um limite artificial. Diferencial entre os dois segue o
@@ -65,6 +71,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: false,
     branding: false,
     whatsappOfficial: false,
+    studentBilling: false,
   },
   solo_pro: {
     label: 'Solo Pro',
@@ -76,6 +83,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: true,
     branding: false,
     whatsappOfficial: false,
+    studentBilling: false,
   },
   professional: {
     label: 'Profissional',
@@ -87,6 +95,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: false,
     branding: false,
     whatsappOfficial: false,
+    studentBilling: false,
   },
   premium: {
     label: 'Premium',
@@ -98,6 +107,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: true,
     branding: true,
     whatsappOfficial: true,
+    studentBilling: false,
   },
   // Plano "Sob medida": herda tudo do Premium; preço é negociado por escola
   // (schools.monthly_price). Fora de SELLABLE_PLANS — atribuído só pelo superadmin.
@@ -111,6 +121,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
     transcription: true,
     branding: true,
     whatsappOfficial: true,
+    studentBilling: false,
   },
 }
 
@@ -140,7 +151,7 @@ export function planPrice(planType: string, schoolMonthlyPrice?: number | null):
 // Recursos que o superadmin pode sobrescrever por escola (schools.feature_overrides).
 // Usado sobretudo pelo plano enterprise ("Sob medida"), mas vale para qualquer plano.
 export const OVERRIDABLE_FEATURES = [
-  'financial', 'reports', 'transcription', 'branding', 'whatsappOfficial',
+  'financial', 'reports', 'transcription', 'branding', 'whatsappOfficial', 'studentBilling',
 ] as const
 export type OverridableFeature = (typeof OVERRIDABLE_FEATURES)[number]
 

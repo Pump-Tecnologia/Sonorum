@@ -75,7 +75,7 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader
         title={PAID_PLANS_ENABLED ? 'Escolha seu plano' : 'Planos'}
-        info={PAID_PLANS_ENABLED ? 'A cobrança é mensal. Você paga no ambiente seguro do Asaas, no Pix, no boleto ou no cartão, e pode cancelar quando quiser falando com a gente.' : undefined}
+        info={PAID_PLANS_ENABLED ? 'A cobrança é mensal. Você paga num ambiente seguro, no Pix, no boleto ou no cartão, e pode cancelar quando quiser falando com a gente.' : undefined}
         subtitle={
           planType === 'free' || planType === 'solo_free'
             ? `Você está no plano ${PLAN_FEATURES[planType as keyof typeof PLAN_FEATURES]?.label ?? 'Essencial'} (grátis)`

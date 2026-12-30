@@ -8,7 +8,7 @@ import { SchoolSettingsForm, PlanSummaryCard } from '@/components/admin/SchoolSe
 import { getCurrentUser } from '@/lib/auth/session'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { isWhatsAppCloudEnabled } from '@/lib/notifications/whatsapp-cloud'
-import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import { schoolHasStudentBilling } from '@/lib/payments/student-billing/config'
 import type { AccountStatus } from '@/lib/payments/student-billing/rules'
 import { createClient } from '@/lib/supabase/server'
 
@@ -56,7 +56,7 @@ export default async function SettingsPage() {
         {/* Lateral: cards pequenos */}
         <div className="space-y-6">
           <PlanSummaryCard planType={school.plan_type} />
-          {isStudentBillingEnabled() && features.financial && (
+          {schoolHasStudentBilling(features) && (
             <BillingAccountCard status={school.asaas_status as AccountStatus} />
           )}
           <NotificationChannelCard
