@@ -57,7 +57,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
   // mesmo critério do Profissional→Premium: relatórios + transcrição por IA.
   solo: {
     label: 'Solo',
-    price: 49.9,
+    price: 79,
     studentLimit: Infinity,
     teacherLimit: 1,
     financial: true,
@@ -79,7 +79,7 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
   },
   professional: {
     label: 'Profissional',
-    price: 99,
+    price: 149,
     studentLimit: Infinity,
     teacherLimit: Infinity,
     financial: true,

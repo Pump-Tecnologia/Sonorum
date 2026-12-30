@@ -13,6 +13,10 @@ import { PAID_PLANS_ENABLED, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constant
 
 const initial: ActionState = { ok: false }
 
+// Termos e Privacidade ficam no site de marketing (sonorum.com.br).
+const TERMS_URL = 'https://www.sonorum.com.br/termos'
+const PRIVACY_URL = 'https://www.sonorum.com.br/privacidade'
+
 export function RegisterForm() {
   const [state, action] = useActionState(signUp, initial)
   // Keep only non-sensitive fields in component memory across failed actions.
@@ -102,6 +106,12 @@ export function RegisterForm() {
       <AuthSubmit pendingLabel={isPaidPlan ? 'Indo para o pagamento…' : 'Criando…'}>
         {isPaidPlan ? 'Criar conta e ir ao pagamento' : 'Criar conta grátis'}
       </AuthSubmit>
+
+      <p className={styles.legalLine}>
+        Ao criar a conta, você concorda com os{' '}
+        <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">Termos de Serviço</a> e a{' '}
+        <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">Política de Privacidade</a>.
+      </p>
 
       <p className={styles.footerLine}>
         Já tem conta? <Link href={loginHref}>Entrar</Link>

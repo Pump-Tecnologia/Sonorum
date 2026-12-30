@@ -319,6 +319,22 @@
 }
 .footerLine a:hover { color: var(--ds-green-deep); }
 
+/* Aceite dos Termos, logo abaixo do botão de criar conta */
+.legalLine {
+  margin-top: -0.25rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ds-text-muted);
+}
+.legalLine a {
+  color: var(--ds-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.legalLine a:hover { color: var(--ds-green-deep); }
+.legalLine a:focus-visible { outline: 2px solid var(--ds-green-deep); outline-offset: 2px; border-radius: 4px; }
+
 .backLink {
   display: inline-flex;
   align-items: center;
