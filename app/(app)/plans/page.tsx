@@ -35,7 +35,7 @@ export default async function PlansPage() {
             'Matrícula rápida de alunos com valores padrão ou valores customizados',
             'Cobranças do Financeiro geradas a partir das matrículas',
           ]}
-          planRequirement="Disponível a partir do plano Solo (R$ 49,90/mês) ou Profissional (R$ 99/mês)."
+          planRequirement="Disponível a partir do plano Solo (R$ 79/mês) ou Profissional (R$ 149/mês)."
           isExpired={plan.isExpired}
           inGracePeriod={plan.inGracePeriod}
           graceDaysRemaining={plan.graceDaysRemaining}

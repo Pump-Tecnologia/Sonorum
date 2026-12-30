@@ -67,7 +67,7 @@ export default async function FinancialPage({
             'Visão do mês com o que foi pago, o que está pendente e o que está atrasado',
             'Desconto de pontualidade para quem paga até o vencimento',
           ]}
-          planRequirement="Disponível a partir do plano Solo (R$ 49,90/mês) ou Profissional (R$ 99/mês)."
+          planRequirement="Disponível a partir do plano Solo (R$ 79/mês) ou Profissional (R$ 149/mês)."
           isExpired={plan.isExpired}
           inGracePeriod={plan.inGracePeriod}
           graceDaysRemaining={plan.graceDaysRemaining}
