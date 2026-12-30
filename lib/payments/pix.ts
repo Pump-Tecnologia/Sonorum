@@ -133,6 +133,12 @@ function normalizeCnpj(raw: string): string | null {
   return isValidCnpj(compact) ? compact : null
 }
 
+/** CPF (11 números) ou CNPJ (14 caracteres) válido, só com dígitos/letras; senão null. */
+export function normalizeCpfCnpj(raw: string): string | null {
+  const value = raw.trim()
+  return normalizeCpf(value) ?? normalizeCnpj(value)
+}
+
 function normalizePhone(raw: string): string | null {
   if (/[^\d\s()+.\-]/.test(raw)) return null
   let digits = raw.replace(/\D/g, '')

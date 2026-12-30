@@ -33,19 +33,22 @@ const FEATURE_LINES: Record<string, string[]> = Object.fromEntries(
   ]),
 )
 
-export default async function UpgradePage() {
+export default async function UpgradePage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
+  const { plan: chosenPlan } = await searchParams
   const { planType, expirationDate, inGracePeriod, graceDaysRemaining } = await getPlanContext()
   const me = await getCurrentUser()
 
   let monthlyPrice = 0
   let teacherCount = 0
+  let hasPayerDocument = false
   if (me?.schoolId) {
     const supabase = await createClient()
     const [{ data: school }, { count }] = await Promise.all([
-      supabase.from('schools').select('monthly_price').eq('id', me.schoolId).maybeSingle(),
+      supabase.from('schools').select('monthly_price, cnpj').eq('id', me.schoolId).maybeSingle(),
       supabase.from('teachers').select('id', { count: 'exact', head: true }).eq('school_id', me.schoolId),
     ])
     monthlyPrice = Number(school?.monthly_price ?? 0)
+    hasPayerDocument = Boolean(school?.cnpj)
     teacherCount = count ?? 0
   }
 
@@ -57,18 +60,22 @@ export default async function UpgradePage() {
   // neles ou pra escola que ainda tem só 1 professor cadastrado — não faz
   // sentido oferecer pra quem já tem equipe. Escola com equipe só vê
   // Profissional/Premium; professor sozinho só vê Solo/Solo Pro.
+  // Quem chega do site escolhendo Profissional ou Premium (?plan=) vê os planos
+  // de escola, mesmo antes de cadastrar professores.
   const isSoloEligible = planType === 'solo' || planType === 'solo_pro' || teacherCount <= 1
+  const choseSchoolPlan = chosenPlan === 'professional' || chosenPlan === 'premium'
+  const showSoloPlans = isSoloEligible && !choseSchoolPlan
   const soloPlans: (typeof SELLABLE_PLANS)[number][] = ['solo', 'solo_pro']
   const visiblePlans = SELLABLE_PLANS.filter((plan) => {
     const isSoloPlan = soloPlans.includes(plan)
-    return isSoloPlan ? isSoloEligible : !isSoloEligible
+    return isSoloPlan ? showSoloPlans : !showSoloPlans
   })
 
   return (
     <>
       <PageHeader
         title={PAID_PLANS_ENABLED ? 'Escolha seu plano' : 'Planos'}
-        info={PAID_PLANS_ENABLED ? 'A cobrança é mensal e automática, no cartão ou no Pix. Você finaliza no ambiente seguro do Asaas, o plano renova sozinho e dá para cancelar quando quiser.' : undefined}
+        info={PAID_PLANS_ENABLED ? 'A cobrança é mensal. Você paga no ambiente seguro do Asaas, no Pix, no boleto ou no cartão, e pode cancelar quando quiser falando com a gente.' : undefined}
         subtitle={
           planType === 'free' || planType === 'solo_free'
             ? `Você está no plano ${PLAN_FEATURES[planType as keyof typeof PLAN_FEATURES]?.label ?? 'Essencial'} (grátis)`
@@ -111,6 +118,7 @@ export default async function UpgradePage() {
                   planType={plan}
                   label={isCurrent && expirationDate ? 'Renovar assinatura' : 'Assinar'}
                   variant={isCurrent ? 'outline' : 'primary'}
+                  askDocument={chosenPlan === plan && !hasPayerDocument}
                 />
               ) : (
                 !isCurrent && <Button disabled variant="soft" className={styles.soonButton}>Em breve</Button>

@@ -1,5 +1,7 @@
-// Regressão local: com a venda dos planos pagos fechada, nada inicia cobrança,
-// o cadastro cria conta gratuita e as telas avisam que os planos abrem depois.
+// Regressão local: a venda dos planos pagos abriu em 30/12/2026. Os testes de
+// venda fechada simulam PAID_PLANS_ENABLED = false para o dia em que precisar
+// fechar de novo: nada inicia cobrança, o cadastro cria conta gratuita e as
+// telas avisam que os planos abrem depois.
 // Rode com: node --test scripts/paid-plans-closed.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -26,8 +28,9 @@ function load(path, mocks = {}) {
   return exports
 }
 
-const plans = load('../lib/constants/plans.ts')
-const openPlans = { ...plans, PAID_PLANS_ENABLED: true }
+const realPlans = load('../lib/constants/plans.ts')
+const plans = { ...realPlans, PAID_PLANS_ENABLED: false }
+const openPlans = { ...realPlans, PAID_PLANS_ENABLED: true }
 const styles = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) }
 
 function form(values) {
@@ -36,8 +39,8 @@ function form(values) {
   return data
 }
 
-test('a venda dos planos pagos está fechada', () => {
-  assert.equal(plans.PAID_PLANS_ENABLED, false)
+test('a venda dos planos pagos está aberta', () => {
+  assert.equal(realPlans.PAID_PLANS_ENABLED, true)
 })
 
 test('nenhuma action de cobrança toca no banco ou no gateway', async () => {
@@ -49,6 +52,7 @@ test('nenhuma action de cobrança toca no banco ou no gateway', async () => {
       appBaseUrl: () => 'https://app.test',
       getPaymentProvider: () => { touched.push('gateway'); throw new Error('gateway') },
     },
+    '@/lib/payments/pix': { normalizeCpfCnpj: () => { touched.push('documento'); return null } },
     '@/lib/supabase/server': { createAdminClient: async () => { touched.push('banco'); throw new Error('banco') } },
     '@/lib/timezone': { dateInBR: () => '2026-12-10' },
   })
@@ -57,7 +61,6 @@ test('nenhuma action de cobrança toca no banco ou no gateway', async () => {
     await billing.subscriptionCheckout('professional'),
     await billing.startSaasCheckout({ ok: false }, form({ planType: 'solo' })),
     await billing.startSaasSubscriptionCheckout({ ok: false }, form({ planType: 'premium' })),
-    await billing.createSaasSubscription({ cardTokenId: 'tok', payerEmail: 'a@b.test', planType: 'solo_pro' }),
   ]
 
   for (const result of results) {
@@ -193,7 +196,7 @@ async function upgradePage(planType) {
     '@/lib/timezone': { dateInBR: () => '2026-12-10' },
     '@/lib/supabase/server': { createClient: async () => ({ from: () => query }) },
   })
-  return renderToStaticMarkup(await UpgradePage())
+  return renderToStaticMarkup(await UpgradePage({ searchParams: Promise.resolve({}) }))
 }
 
 test('a página de planos troca os botões de pagamento pelo aviso', async () => {

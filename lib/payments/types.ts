@@ -37,6 +37,9 @@ export interface SubscriptionRequest {
   amount: number
   reason: string
   payerEmail: string
+  // Nome e CPF/CNPJ de quem paga: a Asaas só gera a cobrança com o documento.
+  customerName: string
+  cpfCnpj: string
   // Com token (Bricks, transparente, sem redirect) OU vazio (hospedado: o MP
   // devolve init_point pra cadastrar o cartão).
   cardTokenId?: string
@@ -68,6 +71,8 @@ export interface PaymentProvider {
   createSubscription(req: SubscriptionRequest): Promise<SubscriptionResult>
   // Consulta o estado de uma assinatura.
   getSubscription(subscriptionId: string): Promise<ProviderSubscription | null>
+  // Remove a assinatura: encerra a recorrência e apaga as cobranças pendentes.
+  cancelSubscription(subscriptionId: string): Promise<void>
   // Resolve a id da assinatura a partir de uma cobrança recorrente (webhook).
   subscriptionIdFromCharge(chargeId: string): Promise<string | null>
 }

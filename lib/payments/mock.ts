@@ -27,6 +27,7 @@ export function mockPaymentProvider(): PaymentProvider {
     async getSubscription(subscriptionId: string): Promise<ProviderSubscription> {
       return { subscriptionId, status: 'authorized', externalReference: subscriptionId.replace(/^mocksub_/, ''), nextChargeDate: null }
     },
+    async cancelSubscription(): Promise<void> {},
     async subscriptionIdFromCharge(chargeId: string): Promise<string | null> {
       return chargeId
     },

@@ -2,19 +2,16 @@
 
 import { getCurrentUser } from '@/lib/auth/session'
 import { randomUUID } from 'node:crypto'
-import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE, SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
+import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE, PLAN_FEATURES, SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
 import { appBaseUrl, getPaymentProvider } from '@/lib/payments'
+import { normalizeCpfCnpj } from '@/lib/payments/pix'
 import { createAdminClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
 
-export type CheckoutActionState = { ok: boolean; error?: string; url?: string }
-export type SubscribeResult = { ok: boolean; error?: string; status?: string }
+// needsDocument: falta o CPF ou CNPJ de quem paga, e a tela pede o campo.
+export type CheckoutActionState = { ok: boolean; error?: string; url?: string; needsDocument?: boolean }
 
-function addOneMonth(ymd: string): string {
-  const [y, m, d] = ymd.split('-').map(Number)
-  const targetLast = new Date(y, m + 1, 0).getDate()
-  return new Date(y, m, Math.min(d ?? 1, targetLast)).toISOString().slice(0, 10)
-}
+const ACTIVE_SUBSCRIPTION_MESSAGE = 'Sua escola já tem uma assinatura ativa. Para trocar de plano, fale com a gente.'
 
 // Valida o plano escolhido (Profissional/Premium) e carrega escola + preço.
 async function resolvePlan(planTypeRaw: string) {
@@ -27,7 +24,7 @@ async function resolvePlan(planTypeRaw: string) {
   const admin = await createAdminClient()
   const { data: school } = await admin
     .from('schools')
-    .select('id, name, monthly_price, expiration_date')
+    .select('id, name, cnpj, monthly_price, expiration_date')
     .eq('id', me.schoolId)
     .maybeSingle()
   if (!school) return { error: 'Escola não encontrada.' as const }
@@ -79,15 +76,64 @@ export async function startSaasCheckout(
   }
 }
 
+// CPF ou CNPJ de quem paga: o digitado agora (validado e salvo na escola) ou o
+// que já está salvo. A Asaas não gera a cobrança sem ele.
+async function resolvePayerDocument(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  school: { id: string; cnpj: string | null },
+  typedRaw: string | undefined,
+): Promise<{ document: string } | { error?: string }> {
+  const typed = typedRaw?.trim()
+  if (!typed) return school.cnpj ? { document: school.cnpj } : {}
+
+  const document = normalizeCpfCnpj(typed)
+  if (!document) return { error: 'CPF ou CNPJ inválido. Confira os números.' }
+  if (document !== school.cnpj) {
+    const { error } = await admin
+      .from('schools')
+      .update({ cnpj: document, updated_at: new Date().toISOString() })
+      .eq('id', school.id)
+    if (error) return { error: 'Não foi possível salvar o CPF ou CNPJ. Tente de novo.' }
+  }
+  return { document }
+}
+
 // Núcleo do checkout de assinatura hospedada para o admin logado + plano dado.
 // Reusado pela action do /upgrade E pelo cadastro com plano (funil da landing).
-export async function subscriptionCheckout(planTypeRaw: string): Promise<CheckoutActionState> {
+export async function subscriptionCheckout(planTypeRaw: string, cpfCnpjRaw?: string): Promise<CheckoutActionState> {
   const r = await resolvePlan(planTypeRaw)
   if ('error' in r) return { ok: false, error: r.error }
   const { me, admin, school, planType, amount } = r
 
+  const payer = await resolvePayerDocument(admin, school, cpfCnpjRaw)
+  if (!('document' in payer)) return { ok: false, needsDocument: true, error: payer.error }
+
   let provider
   try { provider = getPaymentProvider() } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'Pagamento indisponível.' } }
+
+  const { data: openSubs, error: openErr } = await admin
+    .from('saas_subscriptions')
+    .select('id, status, provider, provider_subscription_id')
+    .eq('school_id', school.id)
+    .in('status', ['pending', 'authorized'])
+  if (openErr) return { ok: false, error: 'Não foi possível iniciar a assinatura.' }
+
+  // Uma assinatura ativa por escola: abrir outra deixaria a antiga cobrando junto.
+  if (openSubs?.some((s) => s.status === 'authorized')) return { ok: false, error: ACTIVE_SUBSCRIPTION_MESSAGE }
+
+  // Tentativas anteriores que ficaram sem pagar saem do gateway, senão cada uma
+  // geraria uma cobrança nova todo mês.
+  for (const old of openSubs ?? []) {
+    if (old.provider === provider.name && old.provider_subscription_id) {
+      try {
+        await provider.cancelSubscription(old.provider_subscription_id)
+      } catch {
+        return { ok: false, error: 'Não foi possível encerrar a tentativa anterior. Tente de novo em instantes.' }
+      }
+    }
+    const now = new Date().toISOString()
+    await admin.from('saas_subscriptions').update({ status: 'cancelled', cancelled_at: now, updated_at: now }).eq('id', old.id)
+  }
 
   const { data: sub, error: subErr } = await admin
     .from('saas_subscriptions')
@@ -96,20 +142,23 @@ export async function subscriptionCheckout(planTypeRaw: string): Promise<Checkou
     .single()
   if (subErr || !sub) return { ok: false, error: 'Não foi possível iniciar a assinatura.' }
 
+  const planLabel = PLAN_FEATURES[planType as keyof typeof PLAN_FEATURES]?.label ?? planType
   try {
     const result = await provider.createSubscription({
       schoolId: school.id, planType, amount,
-      reason: `Sonorum — plano ${planType} (${school.name})`,
+      reason: `Plano ${planLabel} do Sonorum (${school.name})`,
+      customerName: school.name,
+      cpfCnpj: payer.document,
       payerEmail: me.email ?? '',
       externalReference: `${school.id}:${planType}:sub:${sub.id}`,
       backUrl: `${appBaseUrl()}/billing/retorno?status=sucesso`,
     })
     await admin.from('saas_subscriptions').update({ provider_subscription_id: result.subscriptionId, updated_at: new Date().toISOString() }).eq('id', sub.id)
-    if (!result.initPoint) return { ok: false, error: 'Não foi possível abrir o cadastro do cartão.' }
+    if (!result.initPoint) return { ok: false, error: 'Não foi possível abrir a página de pagamento.' }
     return { ok: true, url: result.initPoint }
   } catch (e) {
     await admin.from('saas_subscriptions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', sub.id)
-    // Surfaça a causa real (admin-only) — ajuda a ver erros do gateway (ex.: back_url inválida no localhost).
+    // Surfaça a causa real (admin-only) — ajuda a ver erros do gateway.
     return { ok: false, error: e instanceof Error ? e.message : 'Falha ao iniciar a assinatura.' }
   }
 }
@@ -119,62 +168,6 @@ export async function startSaasSubscriptionCheckout(
   _prev: CheckoutActionState,
   formData: FormData,
 ): Promise<CheckoutActionState> {
-  return subscriptionCheckout(String(formData.get('planType') ?? ''))
-}
-
-// Assinatura recorrente TRANSPARENTE (Bricks): token do cartão vem do cliente,
-// sem redirect. Ativa na hora, troca o plano da escola e estende a validade.
-export async function createSaasSubscription(input: {
-  cardTokenId: string
-  payerEmail: string
-  planType: string
-}): Promise<SubscribeResult> {
-  if (!input.cardTokenId) return { ok: false, error: 'Cartão inválido.' }
-  const r = await resolvePlan(input.planType)
-  if ('error' in r) return { ok: false, error: r.error }
-  const { me, admin, school, planType, amount } = r
-
-  let provider
-  try { provider = getPaymentProvider() } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'Pagamento indisponível.' } }
-
-  const { data: sub, error: subErr } = await admin
-    .from('saas_subscriptions')
-    .insert({ school_id: school.id, provider: provider.name, plan_type: planType, amount, status: 'pending' })
-    .select('id')
-    .single()
-  if (subErr || !sub) return { ok: false, error: 'Não foi possível iniciar a assinatura.' }
-
-  try {
-    const result = await provider.createSubscription({
-      schoolId: school.id, planType, amount,
-      reason: `Sonorum — plano ${planType} (${school.name})`,
-      payerEmail: input.payerEmail || me.email || '',
-      cardTokenId: input.cardTokenId,
-      externalReference: `${school.id}:${planType}:sub:${sub.id}`,
-      backUrl: `${appBaseUrl()}/billing/retorno?status=sucesso`,
-    })
-    await admin.from('saas_subscriptions').update({
-      provider_subscription_id: result.subscriptionId,
-      status: result.status === 'authorized' ? 'authorized' : 'pending',
-      updated_at: new Date().toISOString(),
-    }).eq('id', sub.id)
-
-    if (result.status !== 'authorized') {
-      return { ok: false, error: 'A assinatura não foi autorizada. Verifique os dados do cartão.', status: result.status }
-    }
-
-    const today = dateInBR()
-    const current = school.expiration_date as string | null
-    const base = current && current > today ? current : today
-    await admin.from('schools').update({
-      plan_type: planType,
-      expiration_date: addOneMonth(base),
-      updated_at: new Date().toISOString(),
-    }).eq('id', school.id)
-
-    return { ok: true, status: 'authorized' }
-  } catch (e) {
-    await admin.from('saas_subscriptions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', sub.id)
-    return { ok: false, error: e instanceof Error ? e.message : 'Falha ao criar a assinatura.' }
-  }
+  const cpfCnpj = formData.get('cpfCnpj')
+  return subscriptionCheckout(String(formData.get('planType') ?? ''), typeof cpfCnpj === 'string' ? cpfCnpj : undefined)
 }
