@@ -23,7 +23,7 @@ export default async function BillingAccountPage() {
   const header = (
     <PageHeader
       title="Recebimento automático"
-      info="O aluno paga por Pix, boleto ou cartão e a cobrança muda para paga sozinha. O dinheiro fica no saldo da escola, aqui mesmo, até o saque. O Asaas desconta uma tarifa por pagamento recebido."
+      info="O aluno paga por Pix, boleto ou cartão e a cobrança muda para paga sozinha. O dinheiro fica no saldo da escola, aqui mesmo, até o saque. A instituição de pagamento desconta uma tarifa por pagamento recebido."
       back={{ href: '/admin/settings', label: 'Configurações' }}
     />
   )

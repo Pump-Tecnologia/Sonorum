@@ -17,6 +17,7 @@ const BILLING_OFF = {
     closeStudentPayments: async () => {},
   },
   '@/lib/payments/student-billing/rules': { DUPLICATED: 'DUPLICATED', isPaidAtGateway: () => false },
+  '@/lib/constants/student-billing': { SUPPORT_EMAIL: 'suporte@sonorum.com.br' },
 }
 
 function load(path, mocks) {

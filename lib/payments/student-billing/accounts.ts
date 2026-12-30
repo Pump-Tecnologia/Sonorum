@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { SUPPORT_EMAIL } from '@/lib/constants/student-billing'
 import { appBaseUrl } from '@/lib/payments'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { AsaasError } from '@/lib/payments/asaas-client'
@@ -14,7 +15,6 @@ import { createAdminClient } from '@/lib/supabase/server'
 
 type Admin = Awaited<ReturnType<typeof createAdminClient>>
 
-const SUPPORT_EMAIL = 'suporte@sonorum.com.br'
 /** Depois disso, um cadastro que ficou no meio do caminho pode ser refeito. */
 const STALE_CLAIM_MS = 10 * 60 * 1000
 
@@ -97,10 +97,10 @@ async function releaseSchool(admin: Admin, schoolId: string): Promise<void> {
 
 function registrationError(error: unknown): string {
   if (error instanceof AsaasError && error.status === 400) {
-    return error.description ?? 'O Asaas recusou os dados. Confira e tente de novo.'
+    return error.description ?? 'A instituição de pagamento recusou os dados. Confira e tente de novo.'
   }
   if (error instanceof AsaasError && error.status === 0) {
-    return `O Asaas não respondeu. Tente de novo em alguns minutos. Se aparecer que o documento já está em uso, escreva para ${SUPPORT_EMAIL}.`
+    return `A instituição de pagamento não respondeu. Tente de novo em alguns minutos. Se aparecer que o documento já está em uso, escreva para ${SUPPORT_EMAIL}.`
   }
   return `Não foi possível abrir a conta agora. Tente de novo ou escreva para ${SUPPORT_EMAIL}.`
 }
@@ -191,7 +191,7 @@ export async function sendSchoolDocument(schoolId: string, groupId: string, file
     await uploadDocument(apiKey, group.id, group.type, file)
   } catch (error) {
     if (error instanceof AsaasError && error.status === 400) {
-      return { ok: false, error: error.description ?? 'O Asaas recusou o arquivo. Confira e envie de novo.' }
+      return { ok: false, error: error.description ?? 'A instituição de pagamento recusou o arquivo. Confira e envie de novo.' }
     }
     throw error
   }

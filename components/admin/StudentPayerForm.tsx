@@ -25,7 +25,7 @@ export function StudentPayerForm({ studentId, payer }: StudentPayerFormProps) {
       <div className="mb-5 flex items-center gap-1">
         <h2 className="sn-card-title">Quem paga a mensalidade</h2>
         <InfoButton label="Sobre quem paga a mensalidade">
-          O próprio aluno ou o responsável. O CPF vai direto para o Asaas, que exige esse dado para emitir a cobrança. O Sonorum guarda só os três últimos dígitos.
+          O próprio aluno ou o responsável. O CPF vai direto para a instituição de pagamento, que exige esse dado para emitir a cobrança. O Sonorum guarda só os três últimos dígitos.
         </InfoButton>
       </div>
       <form action={action} onReset={(event) => event.preventDefault()} className="space-y-5">

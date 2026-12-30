@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { SUPPORT_EMAIL } from '@/lib/constants/student-billing'
 import { formatBRL } from '@/lib/format'
 import { AsaasError } from '@/lib/payments/asaas-client'
 import { getSchoolApiKey } from '@/lib/payments/student-billing/accounts'
@@ -52,7 +53,7 @@ export async function requestPayout(schoolId: string, value: number): Promise<Pa
   const key = holderPixKey(holder.cpfCnpj)
   if (!key) {
     console.error('[cobranca] titular sem CPF/CNPJ legível', schoolId)
-    return { ok: false, error: 'Não foi possível confirmar o CPF/CNPJ da conta. Escreva para suporte@sonorum.com.br.' }
+    return { ok: false, error: `Não foi possível confirmar o CPF/CNPJ da conta. Escreva para ${SUPPORT_EMAIL}.` }
   }
 
   try {
@@ -64,12 +65,12 @@ export async function requestPayout(schoolId: string, value: number): Promise<Pa
     })
   } catch (error) {
     if (error instanceof AsaasError && error.status === 400) {
-      return { ok: false, error: error.description ?? 'O Asaas recusou o saque.' }
+      return { ok: false, error: error.description ?? 'A instituição de pagamento recusou o saque.' }
     }
     if (error instanceof AsaasError && (error.status === 0 || error.status >= 500)) {
       // O pedido pode ter chegado: pedir de novo sem olhar a lista faria dois saques.
       console.error('[cobranca] saque sem confirmação do Asaas', schoolId, error.message)
-      return { ok: false, error: 'O Asaas não confirmou o saque. Confira a lista de saques antes de pedir de novo.' }
+      return { ok: false, error: 'A instituição de pagamento não confirmou o saque. Confira a lista de saques antes de pedir de novo.' }
     }
     throw error
   }

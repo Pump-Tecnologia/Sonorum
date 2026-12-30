@@ -398,7 +398,7 @@ test('baixa à mão de cobrança já paga no Asaas fica com o pagamento de lá e
   Object.assign(gatewayPayment(chargeRow(id).asaas_charge_id), { status: 'RECEIVED', billingType: 'PIX', clientPaymentDate: '2026-12-14' })
   const result = await changeStatus(id, 'paid')
   assert.equal(result.ok, true)
-  assert.match(result.message, /já tinha pagado pelo Asaas/)
+  assert.match(result.message, /já tinha pagado pelo recebimento automático/)
   assert.equal(chargeRow(id).payment_method, 'Pix')
   assert.equal(chargeRow(id).asaas_status, 'RECEIVED')
 })

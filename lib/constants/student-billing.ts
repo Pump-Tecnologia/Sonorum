@@ -23,3 +23,6 @@ export const TRANSFER_STATUS_META: Record<string, { label: string; tone: StatusT
 export function transferStatus(status: string): { label: string; tone: StatusTone } {
   return TRANSFER_STATUS_META[status] ?? { label: 'Em processamento', tone: 'warning' }
 }
+
+/** Para onde a escola escreve quando algo do recebimento precisa de nós (estorno, conta recusada). */
+export const SUPPORT_EMAIL = 'suporte@sonorum.com.br'

@@ -73,7 +73,7 @@ export function SchoolAccountForm({ defaults }: SchoolAccountFormProps) {
             label="E-mail"
             htmlFor="email"
             error={fe.email}
-            info="É o e-mail da conta no Asaas. Precisa ser um que ainda não tenha conta lá."
+            info="É o e-mail da conta de recebimento. Precisa ser um que ainda não tenha conta na instituição de pagamento."
           >
             <Input id="email" name="email" type="email" defaultValue={defaults.email} maxLength={255} required />
           </Field>
@@ -84,7 +84,7 @@ export function SchoolAccountForm({ defaults }: SchoolAccountFormProps) {
             label="Faturamento mensal"
             htmlFor="incomeValue"
             error={fe.incomeValue}
-            info="Uma média do que você recebe por mês. O Asaas exige essa informação para abrir a conta."
+            info="Uma média do que você recebe por mês. A instituição de pagamento exige essa informação para abrir a conta."
           >
             <Input id="incomeValue" name="incomeValue" inputMode="decimal" placeholder="R$ 5.000,00" autoComplete="off" maxLength={20} required />
           </Field>
@@ -113,7 +113,7 @@ export function SchoolAccountForm({ defaults }: SchoolAccountFormProps) {
         <div>
           <label className="sn-checkrow">
             <input type="checkbox" name="consent" required aria-describedby={fe.consent ? 'consent-error' : undefined} />
-            Autorizo o Sonorum a abrir uma conta no Asaas com estes dados
+            Autorizo o Sonorum a abrir uma conta de recebimento na instituição de pagamento parceira com estes dados
           </label>
           {fe.consent && <p id="consent-error" className="sn-alert mt-2" role="alert">{fe.consent}</p>}
         </div>

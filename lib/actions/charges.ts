@@ -13,6 +13,7 @@ import {
   planMonthCharges,
   type MonthEnrollment,
 } from '@/lib/finance'
+import { SUPPORT_EMAIL } from '@/lib/constants/student-billing'
 import { appBaseUrl } from '@/lib/payments'
 import { closeGatewayPayment, sendCharges } from '@/lib/payments/student-billing/charges'
 import { DUPLICATED, isPaidAtGateway } from '@/lib/payments/student-billing/rules'
@@ -63,7 +64,7 @@ async function saveCharge(
     }
     // Estornada no Asaas: a cobrança guarda o pagamento devolvido e não volta a valer.
     if (current?.asaas_charge_id) {
-      return { error: 'A cobrança desse vencimento foi estornada no Asaas. Escolha outro vencimento.' }
+      return { error: 'A cobrança desse vencimento foi estornada. Escolha outro vencimento.' }
     }
     if (current) {
       const { data: revived, error } = await supabase
@@ -258,10 +259,10 @@ export async function updateChargeStatus(
 
   // Paga pelo Asaas: só um estorno feito lá muda o status daqui.
   if (isPaidAtGateway(charge.asaas_status)) {
-    return { ok: false, error: 'Paga pelo Asaas. Para desfazer, faça o estorno pela conta da escola no Asaas.' }
+    return { ok: false, error: `Paga pelo recebimento automático. Para devolver o pagamento (estorno), escreva para ${SUPPORT_EMAIL}.` }
   }
   if (charge.asaas_status === DUPLICATED) {
-    return { ok: false, error: 'Também foi paga no Asaas. Devolva um dos pagamentos por lá.' }
+    return { ok: false, error: `Também foi paga pelo recebimento automático. Devolva um dos pagamentos escrevendo para ${SUPPORT_EMAIL}.` }
   }
 
   // Baixa ou cancelamento à mão: antes encerra no Asaas, para ninguém pagar de novo.
@@ -269,11 +270,11 @@ export async function updateChargeStatus(
   if ((status === 'paid' || status === 'cancelled') && charge.asaas_status) {
     const closing = await closeGatewayPayment(me.schoolId, chargeId, charge.asaas_charge_id)
     if (closing === 'failed') {
-      return { ok: false, error: 'O Asaas não respondeu e a cobrança continua aberta lá. Tente de novo em alguns minutos.' }
+      return { ok: false, error: 'A instituição de pagamento não respondeu e a cobrança continua aberta no link do aluno. Tente de novo em alguns minutos.' }
     }
     if (closing === 'paid') {
       revalidatePath('/financial')
-      return { ok: true, message: 'O aluno já tinha pagado pelo Asaas. A baixa foi feita com o valor recebido lá.' }
+      return { ok: true, message: 'O aluno já tinha pagado pelo recebimento automático. A baixa foi feita com o valor recebido.' }
     }
   }
 

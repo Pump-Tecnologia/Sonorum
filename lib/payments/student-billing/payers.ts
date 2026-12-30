@@ -46,7 +46,7 @@ export async function savePayer(schoolId: string, input: PayerInput): Promise<Sa
   } catch (error) {
     console.error('[cobranca] falha ao salvar quem paga', schoolId, error instanceof Error ? error.message : 'erro')
     const refused = error instanceof AsaasError && error.status === 400 ? error.description : null
-    return { ok: false, error: refused ?? 'O Asaas não respondeu. Tente de novo em alguns minutos.' }
+    return { ok: false, error: refused ?? 'A instituição de pagamento não respondeu. Tente de novo em alguns minutos.' }
   }
 
   const { error } = await admin.from('student_payers').upsert(

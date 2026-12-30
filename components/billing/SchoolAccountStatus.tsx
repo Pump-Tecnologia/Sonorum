@@ -9,7 +9,7 @@ import { InfoButton } from '@/components/ds/InfoButton'
 import { StatusPill } from '@/components/ds/StatusPill'
 import { Card } from '@/components/ui/Card'
 import { refreshBillingAccount, sendBillingDocument, type BillingActionState } from '@/lib/actions/student-billing'
-import { ACCOUNT_STATUS_META } from '@/lib/constants/student-billing'
+import { ACCOUNT_STATUS_META, SUPPORT_EMAIL } from '@/lib/constants/student-billing'
 import { RESOURCE_FILE_MAX_MB } from '@/lib/constants/uploads'
 import { ACCOUNT_DOCUMENT_TYPES, needsDocument, type AccountStatus } from '@/lib/payments/student-billing/rules'
 
@@ -44,9 +44,9 @@ export function SchoolAccountStatus({ status, documents }: SchoolAccountStatusPr
     <Card className="flex max-w-3xl flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1">
-          <h2 className="sn-card-title">Conta no Asaas</h2>
-          <InfoButton label="Sobre a conta no Asaas">
-            O Asaas é a instituição de pagamento que recebe dos alunos e guarda o dinheiro da escola até o saque. Os documentos vão direto para a análise dele, e a situação muda aqui quando ele responde.
+          <h2 className="sn-card-title">Conta de recebimento</h2>
+          <InfoButton label="Sobre a conta de recebimento">
+            A conta fica numa instituição de pagamento parceira do Sonorum, que recebe dos alunos e guarda o dinheiro da escola até o saque. Os documentos vão direto para a análise dela, e a situação muda aqui quando ela responde.
           </InfoButton>
         </div>
         <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
@@ -59,8 +59,8 @@ export function SchoolAccountStatus({ status, documents }: SchoolAccountStatusPr
       )}
       {status === 'rejected' && (
         <p className="sn-alert">
-          O Asaas não aprovou a conta. Escreva para{' '}
-          <a href="mailto:suporte@sonorum.com.br" className="font-medium underline underline-offset-2">suporte@sonorum.com.br</a>.
+          A instituição de pagamento não aprovou a conta. Escreva para{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium underline underline-offset-2">{SUPPORT_EMAIL}</a>.
         </p>
       )}
       {status === 'pending' && <DocumentList documents={documents} />}
@@ -125,7 +125,7 @@ function DocumentUpload({ documentId, title }: { documentId: string; title: stri
         </label>
         {fileName && <SubmitButton size="sm" pendingLabel="Enviando…">Enviar</SubmitButton>}
         <InfoButton label={`Sobre o envio de ${title}`} align="end">
-          {`PDF, JPG ou PNG de até ${RESOURCE_FILE_MAX_MB} MB. O arquivo vai direto para o Asaas e não fica guardado no Sonorum.`}
+          {`PDF, JPG ou PNG de até ${RESOURCE_FILE_MAX_MB} MB. O arquivo vai direto para a instituição de pagamento e não fica guardado no Sonorum.`}
         </InfoButton>
       </div>
       {state.error && <p className="sn-alert" role="alert">{state.error}</p>}

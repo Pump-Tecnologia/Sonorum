@@ -38,7 +38,7 @@ export function GatewayPayment({ pix, invoiceUrl, schoolName }: GatewayPaymentPr
           </ExternalLink>
         </div>
       )}
-      <p className={styles.payFoot}>Pagamento processado pelo Asaas para {schoolName}.</p>
+      <p className={styles.payFoot}>Pagamento seguro, direto para {schoolName}.</p>
     </>
   )
 }

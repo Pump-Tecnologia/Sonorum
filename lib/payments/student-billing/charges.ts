@@ -117,7 +117,7 @@ async function sendCharge(admin: Admin, apiKey: string, charge: ChargeRow, custo
       .eq('asaas_status', SENDING)
     console.error('[cobranca] falha ao emitir', charge.id, error instanceof Error ? error.message : 'erro')
     const reason = error instanceof AsaasError && error.status === 400 ? error.description : null
-    return { ...EMPTY_SUMMARY, failed: 1, error: reason ?? 'O Asaas não respondeu. Tente de novo em alguns minutos.' }
+    return { ...EMPTY_SUMMARY, failed: 1, error: reason ?? 'A instituição de pagamento não respondeu. Tente de novo em alguns minutos.' }
   }
 
   // Se esta gravação falhar, o marcador SENDING fica e o próximo envio reencontra
