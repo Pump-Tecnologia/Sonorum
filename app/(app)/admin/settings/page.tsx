@@ -3,10 +3,13 @@ import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/app/PageHeader'
 import { NotificationChannelCard } from '@/components/admin/NotificationChannelCard'
 import { RoomsManager } from '@/components/admin/RoomsManager'
+import { BillingAccountCard } from '@/components/billing/BillingAccountCard'
 import { SchoolSettingsForm, PlanSummaryCard } from '@/components/admin/SchoolSettingsForm'
 import { getCurrentUser } from '@/lib/auth/session'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { isWhatsAppCloudEnabled } from '@/lib/notifications/whatsapp-cloud'
+import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import type { AccountStatus } from '@/lib/payments/student-billing/rules'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'Configurações' }
@@ -19,13 +22,14 @@ export default async function SettingsPage() {
   const [{ data: school }, { data: rooms }] = await Promise.all([
     supabase
       .from('schools')
-      .select('name, custom_name, brand_primary, brand_secondary, logo_path, plan_type, student_limit, pix_key, pix_key_type, pix_city, feature_overrides, expiration_date')
+      .select('name, custom_name, brand_primary, brand_secondary, logo_path, plan_type, student_limit, pix_key, pix_key_type, pix_city, feature_overrides, expiration_date, asaas_status')
       .eq('id', user.schoolId)
       .single(),
     supabase.from('rooms').select('id, name').eq('school_id', user.schoolId).order('name'),
   ])
 
   if (!school) redirect('/admin')
+  const features = effectivePlanFeatures(school.plan_type, school.expiration_date, school.feature_overrides)
 
   return (
     <>
@@ -45,15 +49,18 @@ export default async function SettingsPage() {
               pixKeyType: school.pix_key_type,
               pixCity: school.pix_city,
             }}
-            canBrand={effectivePlanFeatures(school.plan_type, school.expiration_date, school.feature_overrides).branding}
+            canBrand={features.branding}
           />
         </div>
 
         {/* Lateral: cards pequenos */}
         <div className="space-y-6">
           <PlanSummaryCard planType={school.plan_type} />
+          {isStudentBillingEnabled() && features.financial && (
+            <BillingAccountCard status={school.asaas_status as AccountStatus} />
+          )}
           <NotificationChannelCard
-            whatsappOfficial={effectivePlanFeatures(school.plan_type, school.expiration_date, school.feature_overrides).whatsappOfficial}
+            whatsappOfficial={features.whatsappOfficial}
             whatsappActive={isWhatsAppCloudEnabled()}
           />
           <RoomsManager rooms={(rooms ?? []) as { id: string; name: string }[]} />

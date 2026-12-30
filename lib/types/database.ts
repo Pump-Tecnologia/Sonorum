@@ -996,11 +996,39 @@ export type Database = {
           },
         ]
       }
+      school_asaas_credentials: {
+        Row: {
+          api_key_enc: string
+          created_at: string
+          school_id: string
+          updated_at: string
+        }
+        Insert: {
+          api_key_enc: string
+          created_at?: string
+          school_id: string
+          updated_at?: string
+        }
+        Update: {
+          api_key_enc?: string
+          created_at?: string
+          school_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_asaas_credentials_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: true
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schools: {
         Row: {
           active_plan: string
           asaas_account_id: string | null
-          asaas_api_key_enc: string | null
           asaas_pass_fee: boolean
           asaas_status: string
           asaas_wallet_id: string | null
@@ -1026,7 +1054,6 @@ export type Database = {
         Insert: {
           active_plan?: string
           asaas_account_id?: string | null
-          asaas_api_key_enc?: string | null
           asaas_pass_fee?: boolean
           asaas_status?: string
           asaas_wallet_id?: string | null
@@ -1052,7 +1079,6 @@ export type Database = {
         Update: {
           active_plan?: string
           asaas_account_id?: string | null
-          asaas_api_key_enc?: string | null
           asaas_pass_fee?: boolean
           asaas_status?: string
           asaas_wallet_id?: string | null
@@ -1162,6 +1188,54 @@ export type Database = {
             foreignKeyName: "student_notes_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_payers: {
+        Row: {
+          asaas_customer_id: string
+          created_at: string
+          doc_hint: string
+          email: string | null
+          name: string
+          school_id: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          asaas_customer_id: string
+          created_at?: string
+          doc_hint: string
+          email?: string | null
+          name: string
+          school_id: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          asaas_customer_id?: string
+          created_at?: string
+          doc_hint?: string
+          email?: string | null
+          name?: string
+          school_id?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_payers_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_payers_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
             referencedRelation: "users"
             referencedColumns: ["id"]
           },

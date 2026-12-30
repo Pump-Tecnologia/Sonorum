@@ -52,13 +52,16 @@ export default async function PlansPage() {
       .order('active', { ascending: false })
       .order('amount'),
     supabase.from('users').select('id, name').eq('school_id', schoolId).eq('role', 'student').order('name'),
-    supabase.from('enrollments').select('plan_id').eq('school_id', schoolId).eq('status', 'active'),
+    supabase.from('enrollments').select('plan_id, status').eq('school_id', schoolId),
   ])
 
-  // Quantos alunos ativos em cada plano (conecta plano → matrícula).
+  // Quantos alunos ativos em cada plano (conecta plano → matrícula). Plano que já teve
+  // matrícula não pode ser excluído: levaria junto as cobranças.
   const counts: Record<string, number> = {}
-  for (const e of (enrolls ?? []) as { plan_id: string }[]) {
-    counts[e.plan_id] = (counts[e.plan_id] ?? 0) + 1
+  const usedPlans = new Set<string>()
+  for (const e of (enrolls ?? []) as { plan_id: string; status: string }[]) {
+    usedPlans.add(e.plan_id)
+    if (e.status === 'active') counts[e.plan_id] = (counts[e.plan_id] ?? 0) + 1
   }
 
   return (
@@ -72,6 +75,7 @@ export default async function PlansPage() {
       <PlansList
         plans={(plans ?? []) as Plan[]}
         counts={counts}
+        usedPlanIds={[...usedPlans]}
         students={(students ?? []) as { id: string; name: string }[]}
       />
     </>

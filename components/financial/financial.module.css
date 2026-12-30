@@ -97,6 +97,7 @@
 .copyFail { display: block; padding: 4px 12px 8px; font-size: 13px; line-height: 1.4; }
 .menuLink { display: flex; align-items: center; width: 100%; min-height: 40px; padding: 0 12px; border-radius: var(--sn-radius-sm); color: var(--sn-ink); font-size: 14px; text-decoration: none; }
 .menuLink:hover { background: var(--sn-mint-soft); }
+.menuError { margin: 0; max-width: 260px; padding: 4px 12px 10px; font-size: 13px; line-height: 1.4; color: var(--sn-danger); }
 
 /* ── Nova cobrança ───────────────────────────────────────────────────────── */
 .creator { display: flex; flex-direction: column; gap: 14px; }
@@ -154,6 +155,8 @@
 .payDue { display: inline-flex; margin-top: 12px; padding: 6px 14px; border-radius: var(--sn-radius-pill); background: var(--sn-mint-soft); font-size: 13px; font-weight: 500; color: var(--sn-ink-soft); }
 .qr { width: 232px; margin: 24px auto 0; padding: 16px; border-radius: 24px; background: #fff; box-shadow: 0 16px 36px -18px #1c362e55, inset 0 0 0 1px var(--sn-hairline); }
 .qr svg { display: block; width: 100%; height: auto; }
+.qrImage { display: block; width: 100%; height: auto; }
+.payOther { display: flex; justify-content: center; margin-top: 16px; }
 .copyLabel { margin: 22px 0 8px; font-size: 13px; font-weight: 500; color: var(--sn-text-muted); }
 .copyRow { min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 16px; border-radius: var(--sn-radius-pill); background: #fff; box-shadow: inset 0 0 0 1px var(--sn-hairline-strong); }
 .copyCode { flex: 1; min-width: 0; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--sn-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }

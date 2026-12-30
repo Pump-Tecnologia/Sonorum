@@ -8,6 +8,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { releaseCalendarAccess } from '@/lib/calendar/sync'
+import { closeStudentPayments } from '@/lib/payments/student-billing/charges'
 import { isActiveTeacherOfSchool } from '@/lib/queries/teachers'
 import { sendCredentialsEmail } from '@/lib/notifications/credentials'
 import { createUserWithProfile, generatePassword } from '@/lib/users/admin'
@@ -174,6 +175,7 @@ export async function deleteStudent(formData: FormData) {
   if (!target || target.role !== 'student' || target.school_id !== me.schoolId) return
 
   await releaseCalendarAccess(studentId)
+  await closeStudentPayments(studentId)
   await admin.auth.admin.deleteUser(studentId)
   revalidatePath('/admin/students')
   redirect('/admin/students')

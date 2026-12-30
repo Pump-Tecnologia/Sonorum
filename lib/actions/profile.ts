@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth/session'
 import { releaseCalendarAccess } from '@/lib/calendar/sync'
+import { closeStudentPayments } from '@/lib/payments/student-billing/charges'
 
 export type ProfileActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
 
@@ -123,6 +124,7 @@ export async function deleteOwnAccount(_prev: ProfileActionState, formData: Form
   try {
     const admin = await createAdminClient()
     await releaseCalendarAccess(me.id)
+    if (me.role === 'student') await closeStudentPayments(me.id)
     const { error: deleteError } = await admin.auth.admin.deleteUser(me.id)
     if (deleteError) throw deleteError
   } catch (e) {

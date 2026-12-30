@@ -9,9 +9,11 @@ import { ExternalLink } from '@/components/ds/ExternalLink'
 import { IconChevronLeft, IconChevronRight } from '@/components/ds/icons'
 import { InfoButton } from '@/components/ds/InfoButton'
 import { MoreMenu } from '@/components/ds/MoreMenu'
+import { StatusPill } from '@/components/ds/StatusPill'
 import dsStyles from '@/components/ds/ds.module.css'
 import { ChargeCreator, type StudentPlanOption } from '@/components/financial/ChargeCreator'
 import { ChargeStatusForm } from '@/components/financial/ChargeStatusForm'
+import { EmitChargeButton } from '@/components/financial/EmitChargeButton'
 import { GenerateMonthForm } from '@/components/financial/GenerateMonthForm'
 import styles from '@/components/financial/financial.module.css'
 import { WhatsAppNotifyButton } from '@/components/notifications/WhatsAppNotifyButton'
@@ -24,6 +26,8 @@ import { effectiveChargeStatus } from '@/lib/finance'
 import { monthRange } from '@/lib/format'
 import { waLink } from '@/lib/notifications/whatsapp'
 import { appBaseUrl } from '@/lib/payments'
+import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
+import { DUPLICATED, isPaidAtGateway } from '@/lib/payments/student-billing/rules'
 import { createClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
 
@@ -88,7 +92,7 @@ export default async function FinancialPage({
   const supabase = await createClient()
 
   const [{ data: school }, { data: studentRows }, { data: enrollRows }, { data: chargeRows }, { data: openRows }] = await Promise.all([
-    supabase.from('schools').select('pix_key').eq('id', schoolId).maybeSingle(),
+    supabase.from('schools').select('pix_key, asaas_status').eq('id', schoolId).maybeSingle(),
     supabase.from('users').select('id, name, phone, instrument').eq('school_id', schoolId).eq('role', 'student').order('name'),
     supabase
       .from('enrollments')
@@ -97,7 +101,7 @@ export default async function FinancialPage({
       .eq('status', 'active'),
     supabase
       .from('charges')
-      .select('id, amount, early_pay_amount, paid_amount, due_date, status, description, student_id, enrollment:enrollments(student_id, student:users(name), plan:plans(name))')
+      .select('id, amount, early_pay_amount, paid_amount, due_date, status, description, student_id, asaas_charge_id, asaas_status, enrollment:enrollments(student_id, student:users(name), plan:plans(name))')
       .eq('school_id', schoolId)
       .gte('due_date', range.start)
       .lte('due_date', range.end)
@@ -111,6 +115,12 @@ export default async function FinancialPage({
   ])
 
   const hasPix = Boolean(school?.pix_key)
+  // Conta da escola aprovada no Asaas: as cobranças saem com Pix, boleto e cartão.
+  const emitsCharges = isStudentBillingEnabled() && school?.asaas_status === 'active'
+  const { data: payerRows } = emitsCharges
+    ? await supabase.from('student_payers').select('student_id').eq('school_id', schoolId)
+    : { data: null }
+  const studentsWithPayer = new Set((payerRows ?? []).map((p) => p.student_id))
 
   // Mapas auxiliares: nome/telefone/instrumento do aluno + plano ativo (p/ o criador).
   const students = (studentRows ?? []) as { id: string; name: string; phone: string | null; instrument: unknown }[]
@@ -131,9 +141,12 @@ export default async function FinancialPage({
     plan: planByStudent.get(s.id) ?? null,
   }))
 
+  const missingPayers = emitsCharges ? [...planByStudent.keys()].filter((id) => !studentsWithPayer.has(id)).length : 0
+
   type ChargeRow = {
     id: string; amount: number; early_pay_amount: number | null; paid_amount: number | null
     due_date: string; status: string; description: string | null; student_id: string | null
+    asaas_charge_id: string | null; asaas_status: string | null
     enrollment: { student_id: string | null; student: { name: string } | null; plan: { name: string } | null } | null
   }
   const charges = (chargeRows ?? []) as unknown as ChargeRow[]
@@ -220,10 +233,13 @@ export default async function FinancialPage({
                 const payUrl = `${base}/pagar/${c.id}`
                 const dueLabel = new Date(c.due_date + 'T12:00:00').toLocaleDateString('pt-BR')
                 const phone = sid ? studentPhone.get(sid) : null
-                const waMsg = `Olá ${name}! Cobrança de ${planOrDesc}, vence em ${dueLabel}. Pague pelo Pix: ${payUrl}`
+                const isEmitted = Boolean(c.asaas_charge_id)
+                const waMsg = `Olá ${name}! Cobrança de ${planOrDesc}, vence em ${dueLabel}. ${isEmitted ? 'Pague por aqui' : 'Pague pelo Pix'}: ${payUrl}`
                 const waUrl = waLink(phone, waMsg)
                 const payable = c.status !== 'paid' && c.status !== 'cancelled'
-                const showMenu = payable && hasPix
+                const canShare = payable && (hasPix || isEmitted)
+                const canEmit = payable && emitsCharges && !isEmitted
+                const showMenu = canShare || canEmit
                 return (
                   <li key={c.id} className={styles.charge}>
                     <div className={styles.who}>
@@ -243,7 +259,18 @@ export default async function FinancialPage({
                       {c.status !== 'paid' && c.early_pay_amount != null && (
                         <span className={styles.early}><MoneyValue value={Number(c.early_pay_amount)} /> até o vencimento</span>
                       )}
-                      <ChargeStatusForm chargeId={c.id} currentStatus={eff === 'overdue' && c.status === 'pending' ? 'overdue' : c.status} />
+                      {c.status === 'paid' && isPaidAtGateway(c.asaas_status) ? (
+                        <StatusPill tone="success">Pago</StatusPill>
+                      ) : c.asaas_status === DUPLICATED ? (
+                        <span className={styles.titleRow}>
+                          <StatusPill tone="danger">Pago duas vezes</StatusPill>
+                          <InfoButton label="Sobre o pagamento em dobro" align="end">
+                            A escola marcou esta cobrança como paga e o aluno também pagou pelo Asaas. Se recebeu os dois, devolva o segundo pela conta da escola no Asaas.
+                          </InfoButton>
+                        </span>
+                      ) : (
+                        <ChargeStatusForm chargeId={c.id} currentStatus={eff === 'overdue' && c.status === 'pending' ? 'overdue' : c.status} />
+                      )}
                     </div>
                     <div className={styles.actions}>
                       {payable && (
@@ -258,10 +285,17 @@ export default async function FinancialPage({
                       )}
                       {showMenu && (
                         <MoreMenu label={`Mais ações para a cobrança de ${name}`}>
-                          {waUrl && (
+                          {canShare && waUrl && (
                             <ExternalLink href={waUrl} className={styles.menuLink}>Enviar no WhatsApp</ExternalLink>
                           )}
-                          <CopyButton value={payUrl} label="Copiar link de pagamento" className={dsStyles.menuItem} failClassName={styles.copyFail} showValueOnFail />
+                          {canShare && (
+                            <CopyButton value={payUrl} label="Copiar link de pagamento" className={dsStyles.menuItem} failClassName={styles.copyFail} showValueOnFail />
+                          )}
+                          {canEmit && sid && (studentsWithPayer.has(sid) ? (
+                            <EmitChargeButton chargeId={c.id} />
+                          ) : (
+                            <Link href={`/admin/students/${sid}/edit#pagador`} className={styles.menuLink}>Informar quem paga</Link>
+                          ))}
                         </MoreMenu>
                       )}
                     </div>
@@ -282,9 +316,14 @@ export default async function FinancialPage({
               </div>
               <GenerateMonthForm key={month} month={month} />
             </div>
-            {!hasPix && (
+            {!hasPix && !emitsCharges && (
               <p className={`${styles.warn} ${styles.spaced}`}>
                 Cadastre a chave Pix em <Link href="/admin/settings">Configurações</Link> para as cobranças terem link de pagamento.
+              </p>
+            )}
+            {missingPayers > 0 && (
+              <p className={`${styles.warn} ${styles.spaced}`}>
+                Falta informar quem paga em {missingPayers} {missingPayers === 1 ? 'aluno' : 'alunos'}. Até lá, a cobrança sai só com o Pix da escola.
               </p>
             )}
             <ChargeCreator students={studentOptions} defaultDue={dueDefault} />
