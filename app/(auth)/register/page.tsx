@@ -26,7 +26,7 @@ export default async function RegisterPage({
       <h1 className={styles.title}>{f ? `Assinar plano ${f.label}` : 'Criar conta grátis'}</h1>
       <p className={styles.subtitle}>
         {f
-          ? `Crie sua conta e finalize o pagamento — ${formatBRL(planPrice(plan!))}/mês no cartão, cancele quando quiser.`
+          ? `Crie sua conta e pague ${formatBRL(planPrice(plan!))} por mês no Pix, no boleto ou no cartão.`
           : `${sellable ? `${PAID_PLANS_SOON_MESSAGE} ` : ''}Crie sua conta no plano ${freeLabel} e comece hoje, sem cartão.`}
       </p>
       <Suspense fallback={null}>
