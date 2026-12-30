@@ -134,11 +134,16 @@ test('com a venda aberta, o cadastro volta a levar ao pagamento', async () => {
   assert.equal(log.redirects[0], 'https://pagar.test')
 })
 
-async function registerPage(plan) {
+async function registerPage(plan, planModule = plans) {
   const { default: RegisterPage } = load('../app/(auth)/register/page.tsx', {
+    '@/components/auth/AuthCentered': { AuthCentered: ({ children }) => createElement('main', { 'data-shell': 'centered' }, children) },
+    '@/components/auth/AuthCheckout': {
+      AuthCheckout: ({ summary, children }) => createElement('div', { 'data-shell': 'checkout' }, summary, children),
+    },
+    '@/components/auth/PlanSummary': { PlanSummary: ({ planId }) => createElement('aside', null, `resumo ${planId}`) },
     '@/components/auth/RegisterForm': { RegisterForm: () => null },
     '@/components/auth/auth.module.css': styles,
-    '@/lib/constants/plans': plans,
+    '@/lib/constants/plans': planModule,
     '@/lib/format': { formatBRL: (value) => `R$ ${value}` },
   })
   return renderToStaticMarkup(await RegisterPage({ searchParams: Promise.resolve({ plan }) }))
@@ -153,6 +158,20 @@ test('a página de cadastro avisa e não fala em pagamento', async () => {
 
   const free = await registerPage(undefined)
   assert.ok(!free.includes(plans.PAID_PLANS_SOON_MESSAGE))
+  // Sem plano pago não há resumo de compra: a tela é uma coluna só.
+  assert.match(paid, /data-shell="centered"/)
+  assert.doesNotMatch(paid, /resumo/)
+})
+
+test('com a venda aberta, o cadastro com plano pago mostra o resumo do plano', async () => {
+  const paid = await registerPage('professional', openPlans)
+  assert.match(paid, /data-shell="checkout"/)
+  assert.match(paid, /resumo professional/)
+  assert.match(paid, /Assinar plano Profissional/)
+
+  const free = await registerPage(undefined, openPlans)
+  assert.match(free, /data-shell="centered"/)
+  assert.doesNotMatch(free, /resumo/)
 })
 
 test('o formulário de cadastro não promete pagamento', () => {
