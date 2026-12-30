@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 
 import { SubmitButton } from '@/components/ds/Button'
 import { buttonClass } from '@/components/ds/buttonClass'
@@ -101,21 +101,29 @@ function DocumentList({ documents }: { documents: PendingDocument[] | null }) {
 
 function DocumentUpload({ documentId, title }: { documentId: string; title: string }) {
   const [state, action] = useActionState(sendBillingDocument, initial)
+  const [fileName, setFileName] = useState<string | null>(null)
   const inputId = `document-${documentId}`
   return (
     <form action={action} className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
       <input type="hidden" name="documentId" value={documentId} />
-      <label htmlFor={inputId} className="sr-only">{`Arquivo de ${title}`}</label>
-      <input
-        id={inputId}
-        name="file"
-        type="file"
-        accept={ACCOUNT_DOCUMENT_TYPES.join(',')}
-        required
-        className="block w-full text-sm text-(--sn-text-muted) file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-full file:border-0 file:bg-(--sn-mint-soft) file:px-4 file:text-sm file:font-medium file:text-(--sn-ink-soft) hover:file:bg-(--sn-mint-hover)"
-      />
-      <div className="flex items-center gap-1">
-        <SubmitButton size="sm" pendingLabel="Enviando…">Enviar arquivo</SubmitButton>
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        <input
+          id={inputId}
+          name="file"
+          type="file"
+          accept={ACCOUNT_DOCUMENT_TYPES.join(',')}
+          className="peer sr-only"
+          onChange={(event) => setFileName(event.target.files?.[0]?.name ?? null)}
+        />
+        {fileName && <span className="max-w-48 truncate text-sm text-(--sn-text-muted)" title={fileName}>{fileName}</span>}
+        <label
+          htmlFor={inputId}
+          className={buttonClass(fileName ? 'ghost' : 'soft', 'sm', 'cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--sn-ink)')}
+        >
+          {fileName ? 'Trocar' : 'Escolher arquivo'}
+          <span className="sr-only">{` de ${title}`}</span>
+        </label>
+        {fileName && <SubmitButton size="sm" pendingLabel="Enviando…">Enviar</SubmitButton>}
         <InfoButton label={`Sobre o envio de ${title}`} align="end">
           {`PDF, JPG ou PNG de até ${RESOURCE_FILE_MAX_MB} MB. O arquivo vai direto para o Asaas e não fica guardado no Sonorum.`}
         </InfoButton>

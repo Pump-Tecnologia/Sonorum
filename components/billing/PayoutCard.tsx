@@ -3,12 +3,14 @@
 import { useActionState, useState } from 'react'
 
 import { Button, SubmitButton } from '@/components/ds/Button'
-import { Field, Input } from '@/components/ds/Field'
+import styles from '@/components/ds/ds.module.css'
+import { Input } from '@/components/ds/Field'
 import { InfoButton } from '@/components/ds/InfoButton'
 import { StatusPill } from '@/components/ds/StatusPill'
 import { Card } from '@/components/ui/Card'
 import { requestBillingPayout, type BillingActionState } from '@/lib/actions/student-billing'
 import { transferStatus } from '@/lib/constants/student-billing'
+import { cn } from '@/lib/cn'
 import { formatBRL } from '@/lib/format'
 import { parseAmount } from '@/lib/payments/student-billing/rules'
 
@@ -60,6 +62,7 @@ function PayoutBody({ summary }: { summary: NonNullable<PayoutCardProps['summary
   }, initial)
   const parsed = parseAmount(value)
   const canWithdraw = summary.balance > 0
+  const fieldError = localError ?? state.fieldErrors?.value
 
   // Primeiro clique confere o valor e pergunta; o segundo pede o saque.
   function arm() {
@@ -76,26 +79,29 @@ function PayoutBody({ summary }: { summary: NonNullable<PayoutCardProps['summary
 
       {canWithdraw && (
         <form action={action} className="flex flex-col gap-3">
-          <Field label="Valor do saque (R$)" htmlFor="payout-value" error={localError ?? state.fieldErrors?.value}>
-            <Input
-              id="payout-value"
-              name="value"
-              inputMode="decimal"
-              autoComplete="off"
-              value={value}
-              readOnly={armed}
-              onChange={(event) => setValue(event.target.value)}
-            />
-          </Field>
-          {armed && parsed !== null ? (
-            <div className="flex flex-wrap items-center gap-2" role="alert">
-              <span className="text-[15px] text-(--sn-ink)">{`Mandar ${formatBRL(parsed)} para o Pix ${summary.destination}?`}</span>
-              <SubmitButton size="sm" pendingLabel="Pedindo…">Confirmar saque</SubmitButton>
-              <Button variant="ghost" size="sm" onClick={() => setArmed(false)}>Voltar</Button>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className={cn(styles.field, 'w-full sm:w-56')}>
+              <label htmlFor="payout-value" className={styles.label}>Valor do saque (R$)</label>
+              <Input
+                id="payout-value"
+                name="value"
+                inputMode="decimal"
+                autoComplete="off"
+                value={value}
+                readOnly={armed}
+                aria-invalid={fieldError ? true : undefined}
+                aria-describedby={fieldError ? 'payout-value-error' : undefined}
+                onChange={(event) => setValue(event.target.value)}
+              />
             </div>
-          ) : (
-            <div>
-              <Button size="sm" onClick={arm}>Sacar</Button>
+            {!armed && <Button onClick={arm}>Sacar</Button>}
+          </div>
+          {fieldError && <p id="payout-value-error" className={styles.error} role="alert">{fieldError}</p>}
+          {armed && parsed !== null && (
+            <div className="sn-subpanel flex flex-wrap items-center gap-2" role="alert">
+              <span className="mr-auto text-[15px] text-(--sn-ink)">{`Mandar ${formatBRL(parsed)} para o Pix ${summary.destination}?`}</span>
+              <Button variant="ghost" size="sm" onClick={() => setArmed(false)}>Voltar</Button>
+              <SubmitButton size="sm" pendingLabel="Pedindo…">Confirmar saque</SubmitButton>
             </div>
           )}
         </form>
