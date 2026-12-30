@@ -1,15 +1,19 @@
 import { CopyButton } from '@/components/cobrancas/CopyButton'
+import { GatewayPayment } from '@/components/cobrancas/GatewayPayment'
 import styles from '@/components/financial/financial.module.css'
 import { amountForPayment } from '@/lib/finance'
 import { formatBRL } from '@/lib/format'
 import { buildPixPayload } from '@/lib/payments/pix'
 import { pixQrSvg } from '@/lib/payments/pix-qr'
+import { getChargePix } from '@/lib/payments/student-billing/checkout'
+import { safeAsaasUrl } from '@/lib/payments/student-billing/rules'
 import { createAdminClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
 
-export const metadata = { title: 'Pagamento Pix' }
+export const metadata = { title: 'Pagamento' }
 
-// Página pública (sem login): o aluno abre o link e paga pelo Pix da escola.
+// Página pública (sem login): o aluno abre o link e paga pelo Pix da escola ou, se a
+// cobrança foi emitida no Asaas, por Pix, boleto ou cartão com baixa automática.
 // Lê com service-role pois o pagador não está autenticado; expõe só o mínimo
 // (nome do aluno, valor, escola). O id da cobrança é um UUID não adivinhável.
 export default async function PagarPage({
@@ -22,7 +26,7 @@ export default async function PagarPage({
 
   const { data: charge } = await admin
     .from('charges')
-    .select('id, amount, early_pay_amount, paid_amount, due_date, status, description, school_id, student_id, enrollment:enrollments(student_id, plan:plans(name))')
+    .select('id, amount, early_pay_amount, paid_amount, due_date, status, description, school_id, student_id, asaas_charge_id, asaas_invoice_url, enrollment:enrollments(student_id, plan:plans(name))')
     .eq('id', chargeId)
     .maybeSingle()
 
@@ -36,7 +40,7 @@ export default async function PagarPage({
 
   const schoolName = school?.custom_name || school?.name || 'Escola'
 
-  if (!school?.pix_key) {
+  if (!school?.pix_key && !charge.asaas_charge_id) {
     return (
       <PagarShell>
         <Message title="Pix não configurado" body={`${schoolName} ainda não cadastrou a chave Pix. Fale com a escola.`} />
@@ -83,21 +87,40 @@ export default async function PagarPage({
     today,
   )
 
+  const dueLabel = new Date(charge.due_date + 'T12:00:00').toLocaleDateString('pt-BR')
+  const summary = (
+    <>
+      <p className={styles.payWhat}>{charge.description || enr?.plan?.name || 'Mensalidade'}{studentName ? ` de ${studentName}` : ''}</p>
+      <p className={styles.payAmount}>{formatBRL(amount)}</p>
+      <span className={styles.payDue}>Vence em {dueLabel}</span>
+    </>
+  )
+
+  if (charge.asaas_charge_id && charge.school_id) {
+    return (
+      <PagarShell schoolName={schoolName}>
+        {summary}
+        <GatewayPayment
+          pix={await getChargePix(charge.school_id, charge.asaas_charge_id)}
+          invoiceUrl={safeAsaasUrl(charge.asaas_invoice_url)}
+          schoolName={schoolName}
+        />
+      </PagarShell>
+    )
+  }
+
   const payload = buildPixPayload({
-    key: school.pix_key,
+    key: school?.pix_key ?? '',
     merchantName: schoolName,
-    merchantCity: school.pix_city || 'BRASIL',
+    merchantCity: school?.pix_city || 'BRASIL',
     amount,
     txid: charge.id,
   })
   const qrSvg = await pixQrSvg(payload)
-  const dueLabel = new Date(charge.due_date + 'T12:00:00').toLocaleDateString('pt-BR')
 
   return (
     <PagarShell schoolName={schoolName}>
-      <p className={styles.payWhat}>{charge.description || enr?.plan?.name || 'Mensalidade'}{studentName ? ` de ${studentName}` : ''}</p>
-      <p className={styles.payAmount}>{formatBRL(amount)}</p>
-      <span className={styles.payDue}>Vence em {dueLabel}</span>
+      {summary}
 
       <div className={styles.qr} dangerouslySetInnerHTML={{ __html: qrSvg }} role="img" aria-label="QR Code Pix" />
 

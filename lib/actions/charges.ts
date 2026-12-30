@@ -14,6 +14,8 @@ import {
   type MonthEnrollment,
 } from '@/lib/finance'
 import { appBaseUrl } from '@/lib/payments'
+import { closeGatewayPayment, sendCharges } from '@/lib/payments/student-billing/charges'
+import { DUPLICATED, isPaidAtGateway } from '@/lib/payments/student-billing/rules'
 import { brMonthBounds, dateInBR, isValidCalendarDate } from '@/lib/timezone'
 
 // Status de aula que contam como "aula dada" para planos por-aula.
@@ -32,6 +34,16 @@ export type CreateChargeState = {
 
 type SupabaseServer = Awaited<ReturnType<typeof createClient>>
 
+// Emite no Asaas quando a escola recebe por lá. Uma falha não desfaz a cobrança: ela
+// segue valendo com o Pix da escola e pode ser emitida depois, no Financeiro.
+async function emitCharges(schoolId: string, chargeIds: string[]): Promise<void> {
+  try {
+    await sendCharges(schoolId, chargeIds)
+  } catch (error) {
+    console.error('[cobranca] falha ao emitir', schoolId, error instanceof Error ? error.message : 'erro')
+  }
+}
+
 // Grava a cobrança. Só existe uma cobrança de plano por matrícula e vencimento:
 // se a deste vencimento foi cancelada, ela volta a valer com os dados novos.
 async function saveCharge(
@@ -41,13 +53,17 @@ async function saveCharge(
   if (row.enrollment_id) {
     const { data: current } = await supabase
       .from('charges')
-      .select('id, status')
+      .select('id, status, asaas_charge_id')
       .eq('school_id', row.school_id)
       .eq('enrollment_id', row.enrollment_id)
       .eq('due_date', row.due_date)
       .maybeSingle()
     if (current && current.status !== 'cancelled') {
       return { error: 'Já existe uma cobrança para esse aluno nesse vencimento.' }
+    }
+    // Estornada no Asaas: a cobrança guarda o pagamento devolvido e não volta a valer.
+    if (current?.asaas_charge_id) {
+      return { error: 'A cobrança desse vencimento foi estornada no Asaas. Escolha outro vencimento.' }
     }
     if (current) {
       const { data: revived, error } = await supabase
@@ -176,6 +192,8 @@ export async function createCharge(
   const saved = await saveCharge(supabase, row)
   if ('error' in saved) return { ok: false, error: saved.error }
 
+  await emitCharges(me.schoolId, [saved.id])
+
   // Notifica o aluno com o link de pagamento (Pix). Não bloqueia a criação.
   const dueLabel = new Date(dueDate + 'T12:00:00').toLocaleDateString('pt-BR')
   await notify('charge.created', studentId, {
@@ -214,7 +232,7 @@ export async function updateChargeStatus(
   // a cobrança avulsa (sem matrícula).
   const { data: charge } = await supabase
     .from('charges')
-    .select('status, amount, early_pay_amount, due_date, enrollment_id, student_id, enrollment:enrollments(student_id)')
+    .select('status, amount, early_pay_amount, due_date, enrollment_id, student_id, asaas_charge_id, asaas_status, enrollment:enrollments(student_id)')
     .eq('id', chargeId)
     .eq('school_id', me.schoolId)
     .maybeSingle()
@@ -237,6 +255,27 @@ export async function updateChargeStatus(
   const stillOverdue = status === 'pending' && charge.due_date < today
   const overdueNote = stillOverdue ? 'A cobrança continua atrasada porque o vencimento já passou.' : undefined
   if (charge.status === status) return { ok: true, message: overdueNote }
+
+  // Paga pelo Asaas: só um estorno feito lá muda o status daqui.
+  if (isPaidAtGateway(charge.asaas_status)) {
+    return { ok: false, error: 'Paga pelo Asaas. Para desfazer, faça o estorno pela conta da escola no Asaas.' }
+  }
+  if (charge.asaas_status === DUPLICATED) {
+    return { ok: false, error: 'Também foi paga no Asaas. Devolva um dos pagamentos por lá.' }
+  }
+
+  // Baixa ou cancelamento à mão: antes encerra no Asaas, para ninguém pagar de novo.
+  // Se já tinha sido paga lá, a baixa certa acabou de ser feita.
+  if ((status === 'paid' || status === 'cancelled') && charge.asaas_status) {
+    const closing = await closeGatewayPayment(me.schoolId, chargeId, charge.asaas_charge_id)
+    if (closing === 'failed') {
+      return { ok: false, error: 'O Asaas não respondeu e a cobrança continua aberta lá. Tente de novo em alguns minutos.' }
+    }
+    if (closing === 'paid') {
+      revalidatePath('/financial')
+      return { ok: true, message: 'O aluno já tinha pagado pelo Asaas. A baixa foi feita com o valor recebido lá.' }
+    }
+  }
 
   type ChargeUpdate = {
     status: string
@@ -390,6 +429,18 @@ export async function generateMonthlyCharges(
     if (error) return { ok: false, error: 'Não foi possível gerar as cobranças. Tente de novo.' }
     created = inserted ?? []
   }
+
+  // Emite no Asaas as do mês que ainda não estão lá, inclusive as que já existiam
+  // (por exemplo, quando faltava informar quem paga).
+  const { data: unsent } = await supabase
+    .from('charges')
+    .select('id')
+    .eq('school_id', schoolId)
+    .in('status', ['pending', 'overdue'])
+    .is('asaas_charge_id', null)
+    .gte('due_date', monthStart)
+    .lte('due_date', monthEnd)
+  await emitCharges(schoolId, (unsent ?? []).map((c) => c.id))
 
   // Avisa cada aluno da cobrança nova, com o link de pagamento.
   const byEnrollment = new Map(enrollRows.map((e) => [e.id, e]))

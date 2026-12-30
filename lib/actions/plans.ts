@@ -127,11 +127,19 @@ export async function updatePlan(_prev: PlanActionState, formData: FormData): Pr
   return { ok: true }
 }
 
+// Só apaga plano que nunca teve matrícula. Apagar um plano usado levaria junto as
+// matrículas e as cobranças delas, até as pagas; esse plano é desativado em Editar.
 export async function deletePlan(formData: FormData) {
   const me = await requireFinancial()
   if (!me) return
   const planId = String(formData.get('planId') ?? '')
   const supabase = await createClient()
+  const { count, error } = await supabase
+    .from('enrollments')
+    .select('id', { count: 'exact', head: true })
+    .eq('school_id', me.schoolId)
+    .eq('plan_id', planId)
+  if (error || (count ?? 0) > 0) return
   await supabase.from('plans').delete().eq('id', planId).eq('school_id', me.schoolId)
   revalidatePath('/plans')
 }

@@ -88,12 +88,13 @@ export async function sendStudentReport(
 }
 
 // Manda lembrete/aviso de uma cobrança específica. O 'kind' decide o template.
+// Só o admin: professor não tem acesso a cobranças, e o retorno traz valor e link.
 export async function notifyCharge(
   _prev: NotifyActionState,
   formData: FormData,
 ): Promise<NotifyActionState> {
   const me = await requireStaff()
-  if (!me) return { ok: false, error: 'Acesso negado.' }
+  if (me?.role !== 'admin') return { ok: false, error: 'Acesso negado.' }
   const chargeId = String(formData.get('chargeId') ?? '')
   const kind = String(formData.get('kind') ?? 'charge.due_soon') as NotificationEvent
   if (!chargeId || !CHARGE_EVENTS.has(kind)) return { ok: false, error: 'Cobrança inválida.' }

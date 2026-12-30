@@ -69,7 +69,15 @@ function EnrollInline({ planId, perClass, students, onDone }: { planId: string; 
   )
 }
 
-export function PlansList({ plans, counts, students }: { plans: Plan[]; counts: Record<string, number>; students: StudentOption[] }) {
+interface PlansListProps {
+  plans: Plan[]
+  counts: Record<string, number>
+  /** Planos que já tiveram matrícula: não podem ser excluídos, só desativados. */
+  usedPlanIds: string[]
+  students: StudentOption[]
+}
+
+export function PlansList({ plans, counts, usedPlanIds, students }: PlansListProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [enrollingId, setEnrollingId] = useState<string | null>(null)
 
@@ -121,12 +129,18 @@ export function PlansList({ plans, counts, students }: { plans: Plan[]; counts: 
                   </Button>
                   <div className="flex items-center gap-1">
                     <Button variant="ghost" size="sm" onClick={() => setEditingId(p.id)}>Editar</Button>
-                    <DeleteButton
-                      action={deletePlan}
-                      hidden={{ planId: p.id }}
-                      label="Excluir"
-                      confirmText={`Excluir o plano "${p.name}"? As matrículas nele e as cobranças delas, inclusive as pagas, também somem. Não dá para desfazer.`}
-                    />
+                    {usedPlanIds.includes(p.id) ? (
+                      <InfoButton label={`Por que não dá para excluir o plano ${p.name}`} align="end">
+                        Este plano já teve matrículas, e excluir apagaria as cobranças delas. Para não usar mais, edite o plano e desmarque “Plano ativo”.
+                      </InfoButton>
+                    ) : (
+                      <DeleteButton
+                        action={deletePlan}
+                        hidden={{ planId: p.id }}
+                        label="Excluir"
+                        confirmText={`Excluir o plano "${p.name}"? Não dá para desfazer.`}
+                      />
+                    )}
                   </div>
                 </div>
 

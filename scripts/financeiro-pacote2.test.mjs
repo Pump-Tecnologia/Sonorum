@@ -9,12 +9,22 @@ import ts from 'typescript'
 
 const require = createRequire(import.meta.url)
 
+// Cobrança pelo Asaas desligada: nada é emitido nem encerrado por lá.
+const BILLING_OFF = {
+  '@/lib/payments/student-billing/charges': {
+    sendCharges: async () => ({ sent: 0, withoutPayer: 0, failed: 0, error: null }),
+    closeGatewayPayment: async () => 'closed',
+    closeStudentPayments: async () => {},
+  },
+  '@/lib/payments/student-billing/rules': { DUPLICATED: 'DUPLICATED', isPaidAtGateway: () => false },
+}
+
 function load(path, mocks = {}) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText
   const exports = {}
-  vm.runInNewContext(code, { exports, process, require: (id) => (id in mocks ? mocks[id] : require(id)) })
+  vm.runInNewContext(code, { exports, process, require: (id) => (id in mocks ? mocks[id] : id in BILLING_OFF ? BILLING_OFF[id] : require(id)) })
   return exports
 }
 
