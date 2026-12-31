@@ -78,4 +78,11 @@ export interface PaymentProvider {
   // A cobrança mais recente da assinatura que já venceu (ou vence hoje): devolve
   // a id dela se já foi paga. Confirma o pagamento sem esperar o webhook.
   paidCurrentSubscriptionCharge(subscriptionId: string): Promise<string | null>
+  // Todas as cobranças da assinatura, de qualquer mês, seguem em aberto
+  // (pendentes ou vencidas). Paga, em análise, estornada ou contestada envolve
+  // dinheiro: uma assinatura assim não é encerrada sozinha.
+  hasOnlyUnpaidCharges(subscriptionId: string): Promise<boolean>
+  // Acha a assinatura pela referência gravada na criação, quando a id dela não
+  // chegou a ser gravada aqui.
+  findSubscriptionByReference(externalReference: string): Promise<string | null>
 }

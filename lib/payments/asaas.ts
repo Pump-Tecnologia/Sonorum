@@ -51,6 +51,9 @@ function mapStatus(s: string): PaymentStatus {
   }
 }
 
+// Cobrança em aberto: ninguém pagou nem está pagando.
+const UNPAID_STATUSES = new Set(['PENDING', 'OVERDUE'])
+
 function mapSubStatus(s: string): SubscriptionStatus {
   switch (s) {
     case 'ACTIVE':
@@ -82,6 +85,7 @@ interface AsaasSubscription {
   status: string
   externalReference: string | null
   nextDueDate: string | null
+  deleted?: boolean
 }
 
 export function asaasProvider(apiKey: string): PaymentProvider {
@@ -245,6 +249,24 @@ export function asaasProvider(apiKey: string): PaymentProvider {
         .filter((p) => Boolean(p.dueDate) && String(p.dueDate).slice(0, 10) <= today)
         .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))[0]
       return current && mapStatus(current.status) === 'approved' ? current.id : null
+    },
+
+    async hasOnlyUnpaidCharges(subscriptionId: string): Promise<boolean> {
+      const list = await call<{ data: AsaasPayment[] }>(
+        'GET',
+        `/subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100`,
+      )
+      return (list.data ?? []).every((p) => UNPAID_STATUSES.has(p.status))
+    },
+
+    async findSubscriptionByReference(externalReference: string): Promise<string | null> {
+      const list = await call<{ data: AsaasSubscription[] }>(
+        'GET',
+        `/subscriptions?externalReference=${encodeURIComponent(externalReference)}&limit=10`,
+      )
+      // Confere a referência de cada uma: se o filtro não fosse aplicado, a
+      // lista traria assinaturas de outras escolas.
+      return (list.data ?? []).find((s) => s.externalReference === externalReference && !s.deleted)?.id ?? null
     },
   }
 }
