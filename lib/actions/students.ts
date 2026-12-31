@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
 import { createAdminClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { releaseCalendarAccess } from '@/lib/calendar/sync'
 import { closeStudentPayments } from '@/lib/payments/student-billing/charges'
@@ -39,7 +39,7 @@ export async function createStudent(
   _prev: StudentActionState,
   formData: FormData,
 ): Promise<StudentActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const admin = await createAdminClient()
@@ -158,7 +158,7 @@ export async function createStudent(
 
 // Exclui um aluno (apaga o auth user → cascata em perfil, metas e notas).
 export async function deleteStudent(formData: FormData) {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return
 
   const studentId = String(formData.get('studentId') ?? '')

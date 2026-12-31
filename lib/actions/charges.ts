@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { getPlanContext } from '@/lib/auth/plan'
 import { notify } from '@/lib/notifications/notify'
 import {
@@ -149,7 +149,7 @@ export async function createCharge(
   _prev: CreateChargeState,
   formData: FormData,
 ): Promise<CreateChargeState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
   const { features } = await getPlanContext()
   if (!features.financial) return { ok: false, error: 'Financeiro indisponível no seu plano.' }
@@ -215,7 +215,7 @@ export async function updateChargeStatus(
   _prev: ChargeStatusState,
   formData: FormData,
 ): Promise<ChargeStatusState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const chargeId = String(formData.get('chargeId') ?? '')
@@ -342,7 +342,7 @@ export async function generateMonthlyCharges(
   _prev: GenerateMonthState,
   formData: FormData,
 ): Promise<GenerateMonthState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
   const schoolId = me.schoolId
   const { features } = await getPlanContext()

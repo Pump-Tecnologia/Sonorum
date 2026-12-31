@@ -8,7 +8,7 @@
 -- existe por parceria, liberado à mão no superadmin. As escolas que estavam no
 -- plano grátis sem vencimento ganham 30 dias para escolher um plano. Depois
 -- disso, quem entra só vê a tela de assinatura (isAccessLocked, em
--- lib/auth/plan.ts). Nada é apagado nem rebaixado: o plano continua 'free'.
+-- lib/auth/lock.ts). Nada é apagado nem rebaixado: o plano continua 'free'.
 --
 -- Em 30/12/2026 eram 3 escolas no plano 'free', nenhuma em 'solo_free'.
 -- Parceria liberada depois de aplicar isto fica sem vencimento e não é afetada.

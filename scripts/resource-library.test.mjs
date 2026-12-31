@@ -95,6 +95,7 @@ function setup(me, options) {
     'next/cache': { revalidatePath: (path) => revalidated.push(path) },
     'next/navigation': { redirect: () => assert.fail('Não deve redirecionar') },
     '@/lib/auth/session': { getCurrentUser: async () => me },
+    '@/lib/auth/access': { getActiveUser: async () => me, isAccountLocked: async () => false },
     '@/lib/supabase/server': { createAdminClient: async () => db.client, createClient: async () => db.client },
     '@/lib/storage/resources': {},
   }

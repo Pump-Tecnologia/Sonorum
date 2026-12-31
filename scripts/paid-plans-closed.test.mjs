@@ -50,6 +50,7 @@ test('nenhuma action de cobrança toca no banco ou no gateway', async () => {
   const touched = []
   const billing = load('../lib/actions/billing.ts', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/constants/plans': plans,
     '@/lib/payments': {
       appBaseUrl: () => 'https://app.test',
@@ -269,6 +270,7 @@ async function upgradePage(planType) {
     '@/lib/actions/billing': { startSaasSubscriptionCheckout: async () => ({ ok: false }) },
     '@/lib/auth/plan': { getPlanContext: async () => ({ planType, expirationDate: null }) },
     '@/lib/auth/session': { getCurrentUser: async () => ({ schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/constants/branding': { SCHOOL_BRAND_COLOR_ENABLED: false },
     '@/lib/constants/plans': plans,
     '@/lib/constants/transcription': { TRANSCRIPTION_ENABLED: false },

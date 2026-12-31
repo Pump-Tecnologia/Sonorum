@@ -43,6 +43,7 @@ function pageFor(me, targetSchool = 'school-a', solo = false) {
     '@/components/admin/EditTeacherForm': { EditTeacherForm: 'form' },
     '@/lib/auth/plan': { getPlanContext: async () => ({}), isSoloExperience: () => solo },
     '@/lib/auth/session': { getCurrentUser: async () => me },
+    '@/lib/auth/access': { getActiveUser: async () => me, isAccountLocked: async () => false },
     '@/lib/supabase/server': {
       createClient: async () => ({ from: () => query }),
       createAdminClient: () => { throw new Error('Page must not bypass RLS') },
@@ -81,6 +82,7 @@ test('action rejeita teacherId de outra escola antes de atualizar acesso ou perf
     'next/cache': { revalidatePath: () => assert.fail('Não deve revalidar alteração recusada') },
     'next/navigation': { redirect: () => assert.fail('Não deve redirecionar como sucesso') },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-a' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-a' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': {
       createAdminClient: async () => ({
         from: () => query,

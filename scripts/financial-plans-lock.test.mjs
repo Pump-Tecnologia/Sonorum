@@ -50,7 +50,9 @@ test('utilitários de timezone para carência calculam datas e deltas corretamen
 test('período de carência de 5 dias: isPlanInGracePeriod e graceDaysRemaining', () => {
   const timezone = load('../lib/timezone.ts')
   const planAuth = load('../lib/auth/plan.ts', {
+    '@/lib/auth/lock': load('../lib/auth/lock.ts', { '@/lib/timezone': timezone }),
     '@/lib/auth/session': { getCurrentUser: async () => null },
+    '@/lib/auth/access': { getActiveUser: async () => null, isAccountLocked: async () => false },
     '@/lib/constants/plans': load('../lib/constants/plans.ts'),
     '@/lib/supabase/server': { createClient: async () => ({}) },
     '@/lib/timezone': timezone,
@@ -100,7 +102,9 @@ test('período de carência de 5 dias: isPlanInGracePeriod e graceDaysRemaining'
 test('effectivePlanFeatures preserva recursos durante a carência e bloqueia após expirar', () => {
   const timezone = load('../lib/timezone.ts')
   const planAuth = load('../lib/auth/plan.ts', {
+    '@/lib/auth/lock': load('../lib/auth/lock.ts', { '@/lib/timezone': timezone }),
     '@/lib/auth/session': { getCurrentUser: async () => null },
+    '@/lib/auth/access': { getActiveUser: async () => null, isAccountLocked: async () => false },
     '@/lib/constants/plans': load('../lib/constants/plans.ts'),
     '@/lib/supabase/server': { createClient: async () => ({}) },
     '@/lib/timezone': timezone,
@@ -139,6 +143,7 @@ test('enrollStudent e createPlan recusam quando financial é false', async () =>
   const { enrollStudent } = load('../lib/actions/enrollments.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: false } }) },
     '@/lib/supabase/server': { createClient: async () => ({}) },
   })
@@ -150,6 +155,7 @@ test('enrollStudent e createPlan recusam quando financial é false', async () =>
   const { createPlan } = load('../lib/actions/plans.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: false } }) },
     '@/lib/supabase/server': { createClient: async () => ({}) },
   })

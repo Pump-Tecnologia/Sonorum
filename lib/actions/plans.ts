@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { getPlanContext } from '@/lib/auth/plan'
 
 export type PlanActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
@@ -85,7 +85,7 @@ function planRow(d: PlanData) {
 }
 
 async function requireFinancial(): Promise<{ schoolId: string } | null> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return null
   const { features } = await getPlanContext()
   if (!features.financial) return null

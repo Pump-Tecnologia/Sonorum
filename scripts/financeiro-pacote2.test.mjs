@@ -67,6 +67,7 @@ function loadCharges({ supabase, notify = async () => {}, financial = true }) {
   return load('../lib/actions/charges.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial } }) },
     '@/lib/supabase/server': { createClient: async () => supabase },
     '@/lib/finance': finance,
@@ -116,6 +117,7 @@ test('configurações gravam a chave Pix no formato do banco e recusam chave inv
   const { updateSchoolSettings } = load('../lib/actions/settings.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: {} }) },
     '@/lib/supabase/server': {
       createAdminClient: async () => fakeSupabase((table, ops) => {

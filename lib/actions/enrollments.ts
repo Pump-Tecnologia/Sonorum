@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { getPlanContext } from '@/lib/auth/plan'
 
 const DUE_DAY_MESSAGE = 'Informe um dia entre 1 e 31.'
@@ -30,7 +30,7 @@ export async function enrollStudent(
   _prev: EnrollActionState,
   formData: FormData,
 ): Promise<EnrollActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const { features } = await getPlanContext()
@@ -73,7 +73,7 @@ export async function enrollStudent(
 
 // Encerra a matrícula ativa do aluno (não apaga histórico de cobranças).
 export async function cancelEnrollment(formData: FormData) {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return
 
   const studentId = String(formData.get('studentId') ?? '')

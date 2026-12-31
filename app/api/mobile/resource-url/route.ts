@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server'
 
+import { isAccessLocked } from '@/lib/auth/lock'
 import { signedResourceUrl } from '@/lib/storage/resources'
 import { createAdminClient } from '@/lib/supabase/server'
 
 // Link assinado do arquivo de um material, para o app mobile. O bucket é privado e o
 // app não tem como assinar sozinho. Autentica pelo JWT do Supabase (Authorization: Bearer)
 // e só entrega o arquivo se o material foi usado numa aula do próprio aluno, com as mesmas
-// regras da página /student/materials (aula já realizada, não cancelada).
+// regras da página /student/materials (aula já realizada, não cancelada) e com a
+// assinatura da escola em dia.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LINK_TTL_SECONDS = 600
 
@@ -22,6 +24,17 @@ export async function GET(request: Request) {
   const admin = await createAdminClient()
   const { data: auth, error: authError } = await admin.auth.getUser(token)
   if (authError || !auth.user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+
+  const { data: me, error: meError } = await admin
+    .from('users')
+    .select('school:schools!users_school_id_fkey(plan_type, expiration_date)')
+    .eq('id', auth.user.id)
+    .maybeSingle()
+  // Sem conseguir ler a escola, não entrega: não dá para saber se está em dia.
+  if (meError) return NextResponse.json({ error: 'unavailable' }, { status: 503 })
+  if (isAccessLocked(me?.school?.plan_type, me?.school?.expiration_date)) {
+    return NextResponse.json({ error: 'account_locked' }, { status: 403 })
+  }
 
   const { data } = await admin
     .from('pedagogical_resources')

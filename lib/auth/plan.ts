@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 
+import { GRACE_PERIOD_DAYS, isAccessLocked, isPlanGraceExpired } from '@/lib/auth/lock'
 import { getCurrentUser } from '@/lib/auth/session'
 import { isSingleTeacherAccount, planFeatures, type PlanFeatureKey, type PlanFeatures } from '@/lib/constants/plans'
 import { createClient } from '@/lib/supabase/server'
@@ -19,9 +20,8 @@ export interface PlanContext {
   isLocked: boolean
 }
 
-// Prazo de carência (5 dias) concedido após o vencimento da assinatura antes de
-// bloquear os serviços e rebaixar a escola para os limites do plano gratuito.
-export const GRACE_PERIOD_DAYS = 5
+// A regra do bloqueio mora em lib/auth/lock.ts (o proxy também usa).
+export { GRACE_PERIOD_DAYS, isAccessLocked, isPlanGraceExpired }
 
 // Indica se uma assinatura está dentro da janela de carência de 5 dias após o vencimento.
 export function isPlanInGracePeriod(
@@ -42,36 +42,6 @@ export function graceDaysRemaining(
   if (!expirationDate || !isPlanInGracePeriod(expirationDate, today)) return 0
   const cutoff = addDaysToBRDate(expirationDate, GRACE_PERIOD_DAYS)
   return Math.max(0, diffInBRDays(today, cutoff) + 1)
-}
-
-// Indica se o período de carência encerrou definitivamente (hoje > data de vencimento + 5 dias).
-export function isPlanGraceExpired(
-  expirationDate: string | null | undefined,
-  today = dateInBR(),
-): boolean {
-  if (!expirationDate) return false
-  const cutoff = addDaysToBRDate(expirationDate, GRACE_PERIOD_DAYS)
-  return today > cutoff
-}
-
-// Planos grátis: só existem por parceria (liberada à mão no superadmin) ou
-// como estado da conta que ainda não pagou.
-const FREE_PLAN_TYPES = new Set(['free', 'solo_free'])
-
-// Conta bloqueada: quem entra só vê a tela de assinatura.
-// - Sem vencimento: nunca bloqueia (parceria ou plano sem data).
-// - Plano grátis com vencimento: bloqueia no dia seguinte, sem carência. É o
-//   caso da conta nova que ainda não pagou (nasce vencida) e das contas grátis
-//   antigas depois do prazo para escolher um plano.
-// - Plano pago: bloqueia quando acaba a carência de 5 dias.
-export function isAccessLocked(
-  planType: string | null | undefined,
-  expirationDate: string | null | undefined,
-  today = dateInBR(),
-): boolean {
-  if (!expirationDate) return false
-  if (FREE_PLAN_TYPES.has(planType ?? 'free')) return expirationDate < today
-  return isPlanGraceExpired(expirationDate, today)
 }
 
 // Ao vencer uma assinatura paga, concedemos 5 dias de carência com os recursos

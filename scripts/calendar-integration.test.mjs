@@ -281,6 +281,7 @@ function loadCallback({ scope = 'https://www.googleapis.com/auth/calendar.events
       NextResponse: { redirect: (url) => ({ url, cookies: { delete: () => {} } }) },
     },
     '@/lib/auth/session': { getCurrentUser: async () => ({ id: 'u1', schoolId: 's1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ id: 'u1', schoolId: 's1' }), isAccountLocked: async () => false },
     '@/lib/calendar': {
       isGoogleCalendarEnabled: () => true,
       exchangeCodeForTokens: async () => ({ ok: true, refreshToken: 'r', scope }),

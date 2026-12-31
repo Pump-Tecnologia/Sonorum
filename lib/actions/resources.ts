@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { CATEGORIES, INST_CATEGORIES, DIFFICULTIES, CONTENT_TYPES } from '@/lib/constants/resources'
 import { deleteResourceFile, uploadResourceFile } from '@/lib/storage/resources'
 import { copyCatalogToSchool } from '@/lib/resources/catalog'
@@ -31,7 +31,7 @@ function fe(error: { flatten: () => { fieldErrors: Record<string, string[]> } })
 }
 
 async function requireStaff() {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return null
   // Re-tipa schoolId como string (o guard acima garante presença).
   return { ...me, schoolId: me.schoolId }

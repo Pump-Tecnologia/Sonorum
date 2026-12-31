@@ -1,6 +1,6 @@
 'use server'
 
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { sendCredentialsEmail } from '@/lib/notifications/credentials'
 import { rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/security/rate-limit'
 import { createAdminClient } from '@/lib/supabase/server'
@@ -12,7 +12,7 @@ export async function resetUserPassword(
   _prev: ResetPasswordState,
   formData: FormData,
 ): Promise<ResetPasswordState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const userId = String(formData.get('userId') ?? '')

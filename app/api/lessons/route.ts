@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { createClient } from '@/lib/supabase/server'
+import { isAccountLocked } from '@/lib/auth/access'
 import { getCurrentUser } from '@/lib/auth/session'
 import { instrumentTone, type InstrumentTone } from '@/lib/constants/instrument-tone'
 
@@ -18,6 +19,7 @@ function eventTone(instrument: unknown, status: string): EventTone {
 export async function GET(request: NextRequest) {
   const me = await getCurrentUser()
   if (!me) return NextResponse.json([], { status: 401 })
+  if (await isAccountLocked(me)) return NextResponse.json([], { status: 403 })
 
   const { searchParams } = request.nextUrl
   const start = searchParams.get('start') ?? undefined

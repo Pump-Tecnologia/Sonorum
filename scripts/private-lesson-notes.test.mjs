@@ -28,6 +28,7 @@ test('planner recusa aluno antes de consultar conteúdo da aula', async () => {
   const { default: page } = loadModule('../app/(app)/lessons/[id]/planner/page.tsx', {
     'next/navigation': { notFound: () => { throw new Error('NOT_FOUND') } },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'student', schoolId: 'school-a' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'student', schoolId: 'school-a' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': { createClient: async () => ({ from: () => assert.fail('Aluno não deve consultar planner') }) },
   })
   await assert.rejects(page({ params: Promise.resolve({ id: 'lesson-id' }) }), /NOT_FOUND/)
@@ -41,6 +42,7 @@ test('planner usa projeção pública e falha fechado quando RPC privada está i
   }
   const { default: page } = loadModule('../app/(app)/lessons/[id]/planner/page.tsx', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-a' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-a' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: {} }) },
     '@/lib/supabase/server': { createClient: async () => ({
       from: () => query,
@@ -57,6 +59,7 @@ test('planner usa projeção pública e falha fechado quando RPC privada está i
 test('action de anotações recusa aluno antes de acessar o banco', async () => {
   const { updateLesson } = loadModule('../lib/actions/lessons.ts', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'student', schoolId: 'school-a' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'student', schoolId: 'school-a' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': { createClient: () => assert.fail('Aluno não deve executar atualização') },
     '@/lib/constants/recurrence': { RECURRENCE_PRESETS: { none: {} } },
     '@/lib/constants/resources': { CATEGORIES: ['Texto'], CONTENT_TYPES: ['Texto'] },

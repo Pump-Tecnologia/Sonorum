@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 
 export type RoomActionState = { ok: boolean; error?: string; fieldErrors?: Record<string, string> }
 
@@ -13,7 +13,7 @@ const roomSchema = z.object({
 })
 
 async function requireAdmin(): Promise<{ id: string; schoolId: string } | null> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return null
   return { id: me.id, schoolId: me.schoolId }
 }

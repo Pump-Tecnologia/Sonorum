@@ -33,9 +33,11 @@ const roles = load('../lib/constants/roles.ts')
 const styles = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) }
 
 const { isAccessLocked } = load('../lib/auth/plan.ts', {
+  '@/lib/auth/lock': load('../lib/auth/lock.ts', { '@/lib/timezone': timezone }),
   react: { cache: (fn) => fn },
   'next/navigation': { redirect: () => {} },
   '@/lib/auth/session': { getCurrentUser: async () => null },
+  '@/lib/auth/access': { getActiveUser: async () => null, isAccountLocked: async () => false },
   '@/lib/constants/plans': plans,
   '@/lib/supabase/server': {},
   '@/lib/timezone': timezone,
@@ -97,6 +99,7 @@ async function subscriptionPage({ role = 'admin', school, subscription = null, q
     '@/components/ds/InfoButton': { InfoButton: ({ children }) => createElement('span', null, children) },
     '@/lib/auth/plan': { isAccessLocked: (plan, date) => isAccessLocked(plan, date, TODAY) },
     '@/lib/auth/session': { getCurrentUser: async () => ({ id: 'user-1', role, schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ id: 'user-1', role, schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/constants/plans': plans,
     '@/lib/constants/roles': roles,
     '@/lib/payments/reconcile': {

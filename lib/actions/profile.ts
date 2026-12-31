@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { releaseCalendarAccess } from '@/lib/calendar/sync'
 import { closeStudentPayments } from '@/lib/payments/student-billing/charges'
 
@@ -36,7 +36,7 @@ function fe(error: { flatten: () => { fieldErrors: Record<string, string[]> } })
 
 // Atualiza nome/email/telefone do próprio usuário
 export async function updateProfile(_prev: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = profileSchema.safeParse({
@@ -74,7 +74,7 @@ export async function updateProfile(_prev: ProfileActionState, formData: FormDat
 
 // Atualiza a senha do próprio usuário (verifica a atual primeiro)
 export async function updateOwnPassword(_prev: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.email) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = passwordSchema.safeParse({
@@ -102,7 +102,7 @@ const DELETE_ACCOUNT_FAILED = 'Não foi possível excluir a conta. Tente de novo
 
 // Apaga a própria conta — disponível para professores e alunos (administrador encerra via suporte)
 export async function deleteOwnAccount(_prev: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.email) return { ok: false, error: 'Acesso negado.' }
   if (me.role === 'admin') return { ok: false, error: 'Para excluir a conta de administrador, fale com o suporte.' }
 

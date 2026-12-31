@@ -18,6 +18,7 @@ function setup(user) {
   const load = createLoader({
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => user },
+    '@/lib/auth/access': { getActiveUser: async () => user, isAccountLocked: async () => false },
     '@/lib/data/progress': {},
     '@/lib/notifications/notify': {
       notify: async (event, studentId) => {
