@@ -76,6 +76,7 @@ test('card #66: transcription server actions fail closed when flag is false', as
     'next/cache': { revalidatePath: () => {} },
     'next/navigation': { redirect: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/constants/transcription': { TRANSCRIPTION_ENABLED, AUDIO_ACCEPT: 'audio/*', AUDIO_MAX_BYTES: 25000000, TRANSCRIPTION_MONTHLY_CAP: 100 },
     '@/lib/supabase/server': { createClient: async () => ({}), createAdminClient: async () => ({}) },
     '@/lib/auth/plan': { transcriptionAccess: async () => 'ok' },

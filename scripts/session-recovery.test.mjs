@@ -15,6 +15,8 @@ function load(path, mocks) {
   vm.runInNewContext(code, { exports, process, URL, require: id => id in mocks ? mocks[id] : require(id) })
   return exports
 }
+const timezone = load('../lib/timezone.ts', {})
+const lock = load('../lib/auth/lock.ts', { '@/lib/timezone': timezone })
 const claims = { sub: 'qa', user_role: 'teacher', school_id: 'school' }
 function scenario({ token = claims, claimError = null, accountError = null, profileError = null, profile = { role: 'teacher', school_id: 'school' }, user = { id: 'qa' }, anonymous = false, refresh = false } = {}) {
   let adapter, signedOut = 0
@@ -33,10 +35,11 @@ function scenario({ token = claims, claimError = null, accountError = null, prof
   const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: profile, error: profileError }) }
   const { updateSession } = load('../lib/supabase/middleware.ts', {
     'next/server': { NextResponse },
+    '@/lib/auth/lock': lock,
     '@supabase/ssr': { createServerClient: (_url, _key, options) => { adapter = options.cookies; return { auth, from: () => query } } },
   })
   const roles = load('../lib/constants/roles.ts', {})
-  const { proxy } = load('../proxy.ts', { 'next/server': { NextResponse }, '@/lib/constants/roles': roles, '@/lib/supabase/middleware': { updateSession } })
+  const { proxy } = load('../proxy.ts', { 'next/server': { NextResponse }, '@/lib/constants/roles': roles, '@/lib/supabase/middleware': { updateSession }, '@/lib/auth/impersonation-cookie': { IMPERSONATOR_COOKIE: 'sonorum_impersonator', isSuperadminSupportCookie: () => false } })
   return { route: path => proxy(new NextRequest(`https://qa.sonorum.test${path}`)), signedOut: () => signedOut }
 }
 test('removed account: login renders and session deletion survives protected redirect', async () => {

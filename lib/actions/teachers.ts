@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createAdminClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { releaseCalendarAccess } from '@/lib/calendar/sync'
 import { sendCredentialsEmail } from '@/lib/notifications/credentials'
@@ -30,7 +30,7 @@ export async function createTeacher(
   _prev: TeacherActionState,
   formData: FormData,
 ): Promise<TeacherActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = createTeacherSchema.safeParse({
@@ -135,7 +135,7 @@ export type ToggleTeachingResult = { ok: boolean; error?: string }
 // Pro (ver lib/auth/actions.ts).
 export async function enableSelfTeaching(_formData: FormData): Promise<ToggleTeachingResult> {
   void _formData
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const admin = await createAdminClient()
@@ -183,7 +183,7 @@ export async function enableSelfTeaching(_formData: FormData): Promise<ToggleTea
 
 export async function disableSelfTeaching(_formData: FormData): Promise<ToggleTeachingResult> {
   void _formData
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const admin = await createAdminClient()
@@ -202,7 +202,7 @@ export async function updateOwnInstruments(
   _prev: ToggleTeachingResult,
   formData: FormData,
 ): Promise<ToggleTeachingResult> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.isTeacher) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = instrumentsSchema.safeParse({ instruments: formData.get('instruments') || undefined })
@@ -227,7 +227,7 @@ export async function updateOwnInstruments(
 
 // Exclui um professor (apaga o auth user → cascata em perfil e teachers).
 export async function deleteTeacher(formData: FormData) {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return
 
   const teacherId = String(formData.get('teacherId') ?? '')

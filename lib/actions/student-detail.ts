@@ -2,11 +2,11 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { createClient } from '@/lib/supabase/server'
 
 async function requireAdmin() {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return null
   return me
 }
@@ -29,7 +29,7 @@ export async function addGoal(formData: FormData) {
 // Toggle de meta — admin/teacher gerenciam (RLS staff), aluno pode marcar a SUA própria
 // (policy student_goals_student_update permite isso)
 export async function toggleGoal(formData: FormData) {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me) return
   const goalId = String(formData.get('goalId') ?? '')
   const studentId = String(formData.get('studentId') ?? '')

@@ -102,6 +102,7 @@ function loadLessons(reply, { role = 'teacher' } = {}) {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/supabase/server': { createClient: async () => db.client },
     '@/lib/auth/session': { getCurrentUser: async () => ({ id: 'teacher-1', role, schoolId: 'school-a', isTeacher: true }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ id: 'teacher-1', role, schoolId: 'school-a', isTeacher: true }), isAccountLocked: async () => false },
     '@/lib/calendar/sync': {
       removeLessonFromCalendars: async (id) => { removed.push(id) },
       syncLessonToCalendars: async (id) => { synced.push(id) },

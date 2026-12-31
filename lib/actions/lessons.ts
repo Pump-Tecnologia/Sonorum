@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { removeLessonFromCalendars, syncLessonToCalendars } from '@/lib/calendar/sync'
 import { notify } from '@/lib/notifications/notify'
 import { LESSON_STATUS } from '@/lib/constants/lessons'
@@ -63,7 +63,7 @@ export async function createLesson(
   _prev: LessonActionState,
   formData: FormData,
 ): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role))
     return { ok: false, error: 'Acesso negado.' }
 
@@ -214,7 +214,7 @@ const isLessonStatus = (value: string): boolean => Object.keys(LESSON_STATUS).in
 
 // Atualiza status / recado / objetivos / notas privadas.
 export async function updateLesson(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
@@ -326,7 +326,7 @@ export async function updateLessonSchedule(
   _prev: LessonActionState,
   formData: FormData,
 ): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = updateScheduleSchema.safeParse({
@@ -487,7 +487,7 @@ const SERIES_CANCEL_ERROR = 'Não foi possível cancelar a série. Tente de novo
 // Cancela as próximas aulas agendadas de uma série, a partir desta (incluída)
 // e nunca antes de agora: realizadas, faltas e aulas que já passaram ficam.
 export async function cancelLessonSeries(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
   const lessonId = String(formData.get('lessonId') ?? '')
   if (!lessonId) return { ok: false, error: 'Aula inválida.' }
@@ -531,7 +531,7 @@ export async function cancelLessonSeries(formData: FormData): Promise<LessonActi
 }
 
 export async function cancelLesson(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
   const lessonId = String(formData.get('lessonId') ?? '')
   if (!lessonId) return { ok: false, error: 'Aula inválida.' }
@@ -550,7 +550,7 @@ export async function cancelLesson(formData: FormData): Promise<LessonActionStat
 const ATTENDANCE_STATUSES = ['completed', 'late', 'missed'] as const
 
 export async function markAttendance(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
@@ -571,7 +571,7 @@ export async function markAttendance(formData: FormData): Promise<LessonActionSt
 // Inicia a aula: scheduled → in_progress (estado "Em andamento"). Só avança a
 // partir de agendada; idempotente para in_progress.
 export async function startLesson(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
@@ -601,7 +601,7 @@ export async function saveLessonPlan(
   _prev: LessonActionState,
   formData: FormData,
 ): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
@@ -658,7 +658,7 @@ const ATTACH_ERROR = 'Não foi possível anexar o recurso. Tente de novo.'
 const DETACH_ERROR = 'Não foi possível tirar o recurso da aula. Tente de novo.'
 
 export async function attachResource(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const lessonId = String(formData.get('lessonId') ?? '')
@@ -701,7 +701,7 @@ export async function attachResource(formData: FormData): Promise<LessonActionSt
 }
 
 export async function detachResource(formData: FormData): Promise<LessonActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const pivotId = String(formData.get('pivotId') ?? '')
@@ -749,7 +749,7 @@ export interface CreateResourceFromLessonInput {
 export async function createResourceFromLesson(
   input: CreateResourceFromLessonInput,
 ): Promise<{ ok: boolean; error?: string }> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = createFromLessonSchema.safeParse({

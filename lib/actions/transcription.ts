@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { transcriptionAccess } from '@/lib/auth/plan'
 import { CATEGORIES, DIFFICULTIES } from '@/lib/constants/resources'
 import { TRANSCRIPTION_ENABLED, TRANSCRIPTION_MONTHLY_CAP } from '@/lib/constants/transcription'
@@ -30,7 +30,7 @@ function fe(error: { flatten: () => { fieldErrors: Record<string, string[]> } })
 // Toda action passa por aqui: com a transcrição desligada, nenhuma executa.
 async function requireStaff() {
   if (!TRANSCRIPTION_ENABLED) return null
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher', 'superadmin'].includes(me.role)) return null
   return me
 }

@@ -51,6 +51,9 @@ function mapStatus(s: string): PaymentStatus {
   }
 }
 
+// Cobrança em aberto: ninguém pagou nem está pagando.
+const UNPAID_STATUSES = new Set(['PENDING', 'OVERDUE'])
+
 function mapSubStatus(s: string): SubscriptionStatus {
   switch (s) {
     case 'ACTIVE':
@@ -74,6 +77,7 @@ interface AsaasPayment {
   value: number | null
   subscription?: string | null
   invoiceUrl?: string | null
+  dueDate?: string | null
 }
 
 interface AsaasSubscription {
@@ -81,6 +85,7 @@ interface AsaasSubscription {
   status: string
   externalReference: string | null
   nextDueDate: string | null
+  deleted?: boolean
 }
 
 export function asaasProvider(apiKey: string): PaymentProvider {
@@ -120,6 +125,22 @@ export function asaasProvider(apiKey: string): PaymentProvider {
     }
     const created = await call<AsaasCustomer>('POST', '/customers', { ...data, externalReference: req.schoolId })
     return created.id
+  }
+
+  // Pix e cartão voltam sozinhos para o app depois de pagos (callback). A Asaas
+  // recusa o pedido quando o endereço não é do domínio cadastrado na conta: aí
+  // cria a assinatura sem o retorno, e a pessoa volta para o app por conta.
+  async function createWithReturn(body: Record<string, unknown>, backUrl: string): Promise<AsaasSubscription> {
+    try {
+      return await call<AsaasSubscription>('POST', '/subscriptions', {
+        ...body,
+        callback: { successUrl: backUrl, autoRedirect: true },
+      })
+    } catch (err) {
+      if (!(err instanceof Error) || !err.message.includes('(400)')) throw err
+      console.warn('[asaas] assinatura criada sem retorno automático ao app:', err.message)
+      return call<AsaasSubscription>('POST', '/subscriptions', body)
+    }
   }
 
   return {
@@ -174,7 +195,7 @@ export function asaasProvider(apiKey: string): PaymentProvider {
         body.billingType = 'UNDEFINED'
       }
 
-      const sub = await call<AsaasSubscription>('POST', '/subscriptions', body)
+      const sub = await createWithReturn(body, req.backUrl)
 
       let initPoint: string | null = null
       if (!req.cardTokenId) {
@@ -215,6 +236,37 @@ export function asaasProvider(apiKey: string): PaymentProvider {
       if (!res.ok) return null
       const p = (await res.json()) as AsaasPayment
       return p.subscription ?? null
+    },
+
+    async paidCurrentSubscriptionCharge(subscriptionId: string): Promise<string | null> {
+      const today = dateInBR()
+      const list = await call<{ data: AsaasPayment[] }>(
+        'GET',
+        `/subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100`,
+      )
+      // As cobranças do mês que vem já podem existir: só conta a que já venceu.
+      const current = (list.data ?? [])
+        .filter((p) => Boolean(p.dueDate) && String(p.dueDate).slice(0, 10) <= today)
+        .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))[0]
+      return current && mapStatus(current.status) === 'approved' ? current.id : null
+    },
+
+    async hasOnlyUnpaidCharges(subscriptionId: string): Promise<boolean> {
+      const list = await call<{ data: AsaasPayment[] }>(
+        'GET',
+        `/subscriptions/${encodeURIComponent(subscriptionId)}/payments?limit=100`,
+      )
+      return (list.data ?? []).every((p) => UNPAID_STATUSES.has(p.status))
+    },
+
+    async findSubscriptionByReference(externalReference: string): Promise<string | null> {
+      const list = await call<{ data: AsaasSubscription[] }>(
+        'GET',
+        `/subscriptions?externalReference=${encodeURIComponent(externalReference)}&limit=10`,
+      )
+      // Confere a referência de cada uma: se o filtro não fosse aplicado, a
+      // lista traria assinaturas de outras escolas.
+      return (list.data ?? []).find((s) => s.externalReference === externalReference && !s.deleted)?.id ?? null
     },
   }
 }

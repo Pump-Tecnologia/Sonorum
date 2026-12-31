@@ -4,6 +4,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 import type { Role } from '@/lib/constants/roles'
 
+// Cookie assinado que marca a sessão aberta por cima de outra (impersonação).
+export const IMPERSONATOR_COOKIE = 'sonorum_impersonator'
+
 export interface ImpersonationState {
   actorId: string
   actorRole: Extract<Role, 'admin' | 'superadmin'>
@@ -52,4 +55,12 @@ export function verifyImpersonationState(value: string | undefined): Impersonati
   } catch {
     return null
   }
+}
+
+// Superadmin entrando como esta pessoa para dar suporte. Não vale para o admin
+// da escola entrando como um professor ou aluno dele. Recebe o valor do cookie
+// para servir também no proxy, que lê os cookies da própria request.
+export function isSuperadminSupportCookie(value: string | undefined, userId: string): boolean {
+  const state = verifyImpersonationState(value)
+  return state?.actorRole === 'superadmin' && state.targetId === userId
 }

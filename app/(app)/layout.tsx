@@ -8,6 +8,7 @@ import { UpcomingLessonReminder } from '@/components/app/UpcomingLessonReminder'
 import styles from '@/components/app/app.module.css'
 import { FinanceVisibilityProvider } from '@/components/ui/FinanceVisibility'
 import { getImpersonatorId } from '@/lib/actions/impersonate'
+import { isAccountLocked, LOCKED_ACCOUNT_PATH } from '@/lib/auth/access'
 import { SCHOOL_BRAND_COLOR_ENABLED } from '@/lib/constants/branding'
 import { getCurrentUser } from '@/lib/auth/session'
 import { effectivePlanFeatures, getPlanContext, isSoloExperience } from '@/lib/auth/plan'
@@ -71,6 +72,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ])
   if (!user) redirect('/login')
 
+  const isImpersonating = Boolean(impersonatorId) && impersonatorId !== user.id
+  // Conta que ainda não pagou, ou vencida: só a tela de assinatura. O
+  // superadmin entrando como a escola continua vendo o app, para dar suporte.
+  if (await isAccountLocked(user)) redirect(LOCKED_ACCOUNT_PATH)
+
   const branding = await getSchoolBranding(user.schoolId)
   // Conta presa a 1 professor (Essencial, Solo, Solo Pro): a nav de "Professores"
   // (gestão de equipe) não se aplica — ver isSingleTeacherAccount.
@@ -83,14 +89,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? { ...accentVars(branding.accent), '--sn-nav-active': branding.accent }
     : {}
 
-  const isImpersonating = Boolean(impersonatorId) && impersonatorId !== user.id
-
   return (
     <FinanceVisibilityProvider>
       <div className={styles.shell} style={shellStyle as React.CSSProperties}>
         {isImpersonating && <ImpersonationBanner asUserName={user.name} asRole={user.role} />}
         {user.role === 'admin' && (
           <GracePeriodBanner
+            planType={plan.planType}
             inGracePeriod={plan.inGracePeriod}
             graceDaysRemaining={plan.graceDaysRemaining}
             isExpired={plan.isExpired}

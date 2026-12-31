@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth/session'
 import { randomUUID } from 'node:crypto'
 import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE, PLAN_FEATURES, SELLABLE_PLANS, planPrice } from '@/lib/constants/plans'
 import { appBaseUrl, getPaymentProvider } from '@/lib/payments'
+import { reconcileSubscription } from '@/lib/payments/reconcile'
 import { normalizeCpfCnpj } from '@/lib/payments/pix'
 import { createAdminClient } from '@/lib/supabase/server'
 import { dateInBR } from '@/lib/timezone'
@@ -98,9 +99,22 @@ async function resolvePayerDocument(
   return { document }
 }
 
+// Para onde o gateway devolve a pessoa depois de pagar. Conta bloqueada (nova,
+// que ainda não pagou, ou vencida) não abre o /billing/retorno, que fica dentro
+// do app: volta para a tela de assinatura, que confere o pagamento.
+const RETURN_PATHS = {
+  retorno: '/billing/retorno?status=sucesso',
+  assinatura: '/assinatura?pagamento=enviado',
+} as const
+export type CheckoutReturn = keyof typeof RETURN_PATHS
+
 // Núcleo do checkout de assinatura hospedada para o admin logado + plano dado.
-// Reusado pela action do /upgrade E pelo cadastro com plano (funil da landing).
-export async function subscriptionCheckout(planTypeRaw: string, cpfCnpjRaw?: string): Promise<CheckoutActionState> {
+// Reusado pela action do /upgrade, pela tela de assinatura e pelo cadastro.
+export async function subscriptionCheckout(
+  planTypeRaw: string,
+  cpfCnpjRaw?: string,
+  returnTo: CheckoutReturn = 'retorno',
+): Promise<CheckoutActionState> {
   const r = await resolvePlan(planTypeRaw)
   if ('error' in r) return { ok: false, error: r.error }
   const { me, admin, school, planType, amount } = r
@@ -120,6 +134,25 @@ export async function subscriptionCheckout(planTypeRaw: string, cpfCnpjRaw?: str
 
   // Uma assinatura ativa por escola: abrir outra deixaria a antiga cobrando junto.
   if (openSubs?.some((s) => s.status === 'authorized')) return { ok: false, error: ACTIVE_SUBSCRIPTION_MESSAGE }
+
+  // Uma tentativa anterior pode já estar paga e o webhook ainda não ter chegado.
+  // Apagar ela faria a pessoa pagar duas vezes: confirma o pagamento e não abre
+  // outra. Se não der para conferir, não apaga nada.
+  for (const old of openSubs ?? []) {
+    if (old.provider !== provider.name || !old.provider_subscription_id) continue
+    let paidChargeId: string | null
+    try {
+      paidChargeId = await provider.paidCurrentSubscriptionCharge(old.provider_subscription_id)
+    } catch {
+      return { ok: false, error: 'Não foi possível conferir a tentativa anterior. Tente de novo em instantes.' }
+    }
+    if (paidChargeId) {
+      await reconcileSubscription(old.provider_subscription_id, { confirmedPaymentId: paidChargeId }).catch((err: unknown) => {
+        console.error('[billing] pagamento anterior não sincronizado', school.id, err)
+      })
+      return { ok: true, url: `${appBaseUrl()}${RETURN_PATHS[returnTo]}` }
+    }
+  }
 
   // Tentativas anteriores que ficaram sem pagar saem do gateway, senão cada uma
   // geraria uma cobrança nova todo mês.
@@ -151,7 +184,7 @@ export async function subscriptionCheckout(planTypeRaw: string, cpfCnpjRaw?: str
       cpfCnpj: payer.document,
       payerEmail: me.email ?? '',
       externalReference: `${school.id}:${planType}:sub:${sub.id}`,
-      backUrl: `${appBaseUrl()}/billing/retorno?status=sucesso`,
+      backUrl: `${appBaseUrl()}${RETURN_PATHS[returnTo]}`,
     })
     await admin.from('saas_subscriptions').update({ provider_subscription_id: result.subscriptionId, updated_at: new Date().toISOString() }).eq('id', sub.id)
     if (!result.initPoint) return { ok: false, error: 'Não foi possível abrir a página de pagamento.' }
@@ -170,4 +203,18 @@ export async function startSaasSubscriptionCheckout(
 ): Promise<CheckoutActionState> {
   const cpfCnpj = formData.get('cpfCnpj')
   return subscriptionCheckout(String(formData.get('planType') ?? ''), typeof cpfCnpj === 'string' ? cpfCnpj : undefined)
+}
+
+// Action da tela de assinatura (conta bloqueada): depois de pagar, a pessoa
+// volta para essa mesma tela, que confere o pagamento.
+export async function startLockedSubscriptionCheckout(
+  _prev: CheckoutActionState,
+  formData: FormData,
+): Promise<CheckoutActionState> {
+  const cpfCnpj = formData.get('cpfCnpj')
+  return subscriptionCheckout(
+    String(formData.get('planType') ?? ''),
+    typeof cpfCnpj === 'string' ? cpfCnpj : undefined,
+    'assinatura',
+  )
 }

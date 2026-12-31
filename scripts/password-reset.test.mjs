@@ -29,6 +29,7 @@ function load(path, mocks) {
 test('resetUserPassword bloqueia quem não é admin da escola', async () => {
   const { resetUserPassword } = load('../lib/actions/credentials.ts', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/security/rate-limit': { rateLimit: async () => ({ ok: true }), RATE_LIMIT_MESSAGE: 'Limite' },
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/notifications/credentials': { sendCredentialsEmail: async () => ({ ok: true }) },
@@ -44,6 +45,7 @@ test('resetUserPassword bloqueia quem não é admin da escola', async () => {
 test('resetUserPassword bloqueia redefinição de usuário de outra escola', async () => {
   const { resetUserPassword } = load('../lib/actions/credentials.ts', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/security/rate-limit': { rateLimit: async () => ({ ok: true }), RATE_LIMIT_MESSAGE: 'Limite' },
     '@/lib/supabase/server': {
       createAdminClient: async () => ({
@@ -72,6 +74,7 @@ test('resetUserPassword envia link de uso único quando usuário pertence à esc
   let emailSent = false
   const { resetUserPassword } = load('../lib/actions/credentials.ts', {
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/security/rate-limit': { rateLimit: async () => ({ ok: true }), RATE_LIMIT_MESSAGE: 'Limite' },
     '@/lib/supabase/server': {
       createAdminClient: async () => ({
@@ -115,6 +118,7 @@ test('requestPasswordReset valida formato do e-mail e responde de forma neutra',
     'next/navigation': { redirect: () => {} },
     'next/headers': { cookies: async () => ({ delete: () => {} }) },
     '@/lib/auth/session': { getCurrentUser: async () => null },
+    '@/lib/auth/access': { getActiveUser: async () => null, isAccountLocked: async () => false },
     '@/lib/auth/redirects': { safeInternalRedirect: (p) => p || '/dashboard' },
     '@/lib/resources/catalog': { copyCatalogToSchool: async () => 0 },
     '@/lib/users/duplicate-email': { isDuplicateEmailError: () => false },
@@ -122,6 +126,8 @@ test('requestPasswordReset valida formato do e-mail e responde de forma neutra',
     '@/lib/actions/billing': { subscriptionCheckout: async () => ({ ok: true }) },
     '@/lib/auth/plan': { subscriptionCheckout: async () => ({ ok: true }) },
     '@/lib/constants/plans': { SELLABLE_PLANS: [] },
+    '@/lib/payments/pix': { normalizeCpfCnpj: () => null },
+    '@/lib/timezone': { dateInBR: () => '2026-12-30', addDaysToBRDate: (d) => d },
     '@/lib/security/rate-limit': { rateLimit: async () => ({ ok: true }), clientIp: async () => '127.0.0.1' },
     '@/lib/supabase/server': {
       createClient: async () => ({

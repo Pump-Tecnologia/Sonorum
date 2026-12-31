@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createAdminClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { getPlanContext } from '@/lib/auth/plan'
 import { SCHOOL_BRAND_COLOR_ENABLED } from '@/lib/constants/branding'
 import { normalizePixKey } from '@/lib/payments/pix'
@@ -34,7 +34,7 @@ export async function updateSchoolSettings(
   _prev: SettingsActionState,
   formData: FormData,
 ): Promise<SettingsActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const parsed = settingsSchema.safeParse({

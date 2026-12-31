@@ -1,218 +1,129 @@
 /* ────────────────────────────────────────────────────────────────────────────
-   Sonorum — Auth (login, registro, forgot, reset)
-   Mesmo design system da LP: tokens locais para isolar do Tailwind do app.
+   Sonorum: telas de entrada (login, cadastro, recuperar e redefinir senha).
+   Formulário à esquerda, direto no fundo branco; foto do site à direita.
+   Sem cartão, sem linhas: os campos são preenchidos de verde-claro e só ganham
+   borda no foco. No celular e no tablet, só o formulário.
+   Cores e raios vêm dos tokens --sn-* (app/globals.css).
    ──────────────────────────────────────────────────────────────────────────── */
 
 .page {
-  --ds-ink: #315947;
-  --ds-ink-deep: #254b3a;
-  /* Fundo do painel esquerdo: levemente mais claro/vivido que o ink da marca
-     para a logo vazada ter contraste. Não substitui o ink — só o background. */
-  --ds-panel-bg: #183c32;
-  --ds-green: #7CC99B;
-  --ds-green-soft: #A8DCC1;
-  --ds-green-deep: #4FAB78;
-  --ds-canvas: #FFFFFF;
-  --ds-surface: #FFFFFF;
-  --ds-text: #25463c;
-  --ds-text-muted: #5c7568;
-  --ds-hairline: #e3ece6;
+  --auth-field-bg: #f0f5f1;
+  --auth-field-bg-hover: #e8f0ea;
+  --auth-form-width: 380px;
 
-  --font-display: var(--font-sans), system-ui, sans-serif;
-  --font-body: var(--font-sans), system-ui, sans-serif;
+  min-height: 100dvh;
+  background: #fff;
+  color: var(--sn-ink);
+  font-family: var(--sn-font);
+}
 
-  --r-md: 0.875rem;
-  --r-lg: 1.125rem;
-  --r-xl: 1.5rem;
-
-  font-family: var(--font-body);
-  color: var(--ds-text);
-  /* Sempre exatamente a viewport — sem scroll mesmo quando o form for
-     mais longo. align-items: stretch garante painéis idênticos lado a lado. */
-  height: 100dvh;
+/* ── Moldura ─────────────────────────────────────────────────────────────── */
+.shell {
+  min-height: 100dvh;
   display: grid;
-  grid-template-columns: 1fr;
-  align-items: stretch;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 1024px) {
-  .page { grid-template-columns: 1.1fr 1fr; }
-}
-
-/* ── Painel de marca (esquerda, fundo ink) ───────────────────────────────── */
-.brandPanel {
-  display: none;
-  position: relative;
-  overflow: hidden;
-  background: radial-gradient(ellipse at 90% 0%, #7cc99b1c, transparent 65%), var(--ds-panel-bg);
-  color: #fff;
-  padding: 3rem;
-  flex-direction: column;
-  justify-content: space-between;
-}
-@media (min-width: 1024px) {
-  .brandPanel { display: flex; }
-}
-.brandPanel::before {
-  /* Brilho verde difuso no canto superior direito */
-  content: '';
-  position: absolute;
-  top: -10%;
-  right: -10%;
-  width: 28rem;
-  height: 28rem;
-  background: radial-gradient(circle, color-mix(in oklab, var(--ds-green) 30%, transparent) 0%, transparent 60%);
-  pointer-events: none;
-}
-.brandPanel::after {
-  /* Brilho complementar embaixo à esquerda */
-  content: '';
-  position: absolute;
-  bottom: -15%;
-  left: -10%;
-  width: 24rem;
-  height: 24rem;
-  background: radial-gradient(circle, color-mix(in oklab, var(--ds-green-soft) 15%, transparent) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-.brandHeader {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-  text-decoration: none;
-  color: #fff;
-}
-.brandMark {
-  width: 2.25rem;
-  height: 2.25rem;
-  object-fit: contain;
-}
-.brandWord {
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #fff;
-}
-
-.brandPitch {
-  position: relative;
-  max-width: 28rem;
-}
-.brandPitchTitle {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-  color: #fff;
-}
-.brandPitchTitle em {
-  font-style: normal;
-  color: var(--ds-green-soft);
-}
-.brandPitchSub {
-  margin-top: 1rem;
-  font-size: 0.9375rem;
-  line-height: 1.7;
-  color: color-mix(in oklab, #fff 80%, transparent);
-}
-
-.brandFoot {
-  position: relative;
-  font-size: 0.75rem;
-  color: color-mix(in oklab, #fff 60%, transparent);
-}
-
-/* ── Painel do formulário (direita) ──────────────────────────────────────── */
-.formPanel {
-  background: radial-gradient(ellipse at 90% 95%, #dcefe1, transparent 65%), radial-gradient(ellipse at 0% 40%, #f0f8f2, transparent 55%), var(--ds-canvas);
-  padding: 1.5rem 1.5rem 2rem;
+.formSide {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  min-height: 100dvh;
+  padding: 20px 20px 40px;
+  /* O mesmo brilho verde do topo do site, sem cartão por cima. */
+  background: radial-gradient(ellipse 70% 45% at 0% 0%, #e4f2e8 0%, transparent 70%);
+}
+.formBody {
+  flex: 1;
+  display: flex;
   justify-content: center;
-  /* Scroll só na coluna do formulário — sem afetar a altura do painel de marca */
-  overflow-y: auto;
+  padding-top: 40px;
 }
-@media (min-width: 640px) {
-  .formPanel { padding: 2rem; }
-}
-
 .formInner {
   width: 100%;
-  max-width: 26rem;
-  padding: 2rem;
-  border-radius: 28px;
-  background: linear-gradient(135deg, #ffffffa8, #ffffff42);
-  border: 1px solid #ffffffcc;
-  box-shadow: inset 0 1px 0 #ffffffed, 0 14px 42px #345e4514, 0 3px 10px #345e4505;
-  -webkit-backdrop-filter: blur(24px) saturate(135%);
-  backdrop-filter: blur(24px) saturate(135%);
-  animation: auth-enter .65s ease both;
+  max-width: var(--auth-form-width);
+  animation: auth-enter 0.4s var(--sn-ease) both;
 }
 
-/* Brand pequena no topo, visível só em mobile/tablet (lg- esconde) */
-.brandMobile {
+.photoSide { display: none; }
+
+@media (min-width: 640px) {
+  .formSide { padding: 32px 40px 48px; }
+  .formBody { align-items: center; padding-top: 24px; }
+}
+
+@media (min-width: 1024px) {
+  .shell { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .photoSide {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    padding: 16px 16px 16px 0;
+  }
+  .photo {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--sn-radius-xl);
+    background: var(--sn-mint-soft);
+  }
+  .photo img { object-fit: cover; }
+}
+
+/* ── Logo ────────────────────────────────────────────────────────────────── */
+.logo {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  gap: 10px;
+  border-radius: var(--sn-radius-sm);
+  color: var(--sn-ink-strong);
   text-decoration: none;
 }
-.brandMobileMark { width: 2rem; height: 2rem; object-fit: contain; }
-.brandMobileWord {
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--ds-ink);
-}
-@media (min-width: 1024px) {
-  .brandMobile { display: none; }
+.logo:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 4px; }
+.logoMark { width: 32px; height: 32px; object-fit: contain; }
+.logoWord {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
+/* ── Título ──────────────────────────────────────────────────────────────── */
 .title {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  color: var(--ds-ink);
   margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  color: var(--sn-ink-strong);
+  text-wrap: balance;
 }
 .subtitle {
-  margin: 0.375rem 0 1.25rem 0;
-  font-size: 0.8125rem;
-  color: var(--ds-text-muted);
-  line-height: 1.5;
+  margin: 10px 0 32px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--sn-text-muted);
+  text-wrap: pretty;
+}
+.subtitle strong { font-weight: 600; color: var(--sn-ink); }
+@media (min-width: 1024px) {
+  .title { font-size: 34px; }
+  .subtitle { font-size: 16px; }
 }
 
-/* Badge informativo (usado no /register) */
-.notice {
-  margin: 0 0 1.75rem 0;
-  padding: 0.75rem 1rem;
-  border-radius: var(--r-md);
-  background: color-mix(in oklab, var(--ds-green-soft) 50%, transparent);
-  color: #1F5C3A;
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-/* ── Form ────────────────────────────────────────────────────────────────── */
+/* ── Formulário ──────────────────────────────────────────────────────────── */
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 18px;
 }
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 8px;
 }
 .label {
-  font-family: var(--font-body);
   font-size: var(--sn-field-label);
   font-weight: 500;
   color: var(--sn-ink);
@@ -220,137 +131,174 @@
 /* Rótulo com "i": o botão não aumenta a altura da linha. */
 .labelRow { display: flex; align-items: center; gap: 2px; }
 .labelRow > span { margin: -7px 0; }
+
 .input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid #ffffffd9;
-  background: #ffffff8c;
-  border-radius: 28px;
-  font-family: var(--font-body);
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--sn-radius-md);
+  background: var(--auth-field-bg);
+  font-family: inherit;
   font-size: var(--sn-field-text);
   line-height: 1.5;
-  color: var(--ds-text);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  color: var(--sn-ink);
+  transition:
+    background-color var(--sn-duration) var(--sn-ease),
+    border-color var(--sn-duration) var(--sn-ease),
+    box-shadow var(--sn-duration) var(--sn-ease);
 }
-.input::placeholder {
-  /* Mesmo tamanho do texto digitado e do rótulo (tokens --sn-field-*). */
-  font-size: inherit;
-  color: color-mix(in oklab, var(--ds-text-muted) 80%, transparent);
-}
+.input::placeholder { font-size: inherit; color: var(--sn-placeholder); }
+.input:hover { background: var(--auth-field-bg-hover); }
 .input:focus {
   outline: none;
-  border-color: #91bea4;
-  box-shadow: 0 0 0 3px #7cc99b22;
+  border-color: var(--sn-green);
+  background: #fff;
+  box-shadow: 0 0 0 3px #7cc99b40;
 }
-.input[aria-invalid='true'] {
-  border-color: #DC2626;
-  box-shadow: 0 0 0 4px rgb(220 38 38 / 0.1);
+.input[aria-invalid='true'] { border-color: var(--sn-danger); background: #fff; }
+.input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px #a33a2e26; }
+/* Preenchimento automático do navegador: mantém o verde-claro em vez do azul. */
+.input:-webkit-autofill:not(:focus) {
+  -webkit-box-shadow: 0 0 0 100px var(--auth-field-bg) inset;
+  -webkit-text-fill-color: var(--sn-ink);
 }
-.hint { font-size: var(--sn-field-hint); color: var(--ds-text-muted); }
-.error { font-size: var(--sn-field-hint); font-weight: 500; color: #DC2626; }
 
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: var(--r-md);
-  background: #FEE2E2;
-  color: #991B1B;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
+.hint { margin: 0; font-size: var(--sn-field-hint); color: var(--sn-text-muted); }
+.error { margin: 0; font-size: var(--sn-field-hint); font-weight: 500; color: var(--sn-danger); }
+
+.alert,
 .success {
-  padding: 0.75rem 1rem;
-  border-radius: var(--r-md);
-  background: color-mix(in oklab, var(--ds-green-soft) 55%, transparent);
-  color: #1F5C3A;
-  font-size: 0.875rem;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--sn-radius-md);
+  font-size: 14px;
   font-weight: 500;
+  line-height: 1.5;
 }
+.alert { background: var(--sn-danger-soft); color: var(--sn-danger); }
+.alert a { font-weight: 600; color: inherit; }
+.success { background: var(--sn-success-soft); color: var(--sn-success); }
+/* Alerta da página (fora do form): respiro até o primeiro campo. */
+.subtitle + .alert { margin-bottom: 18px; }
 
 .forgotRow {
   display: flex;
   justify-content: flex-end;
-  margin-top: -0.25rem;
+  margin-top: -8px;
 }
 .linkInline {
-  font-size: 0.8125rem;
+  border-radius: 4px;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--ds-ink);
+  color: var(--sn-ink);
   text-decoration: none;
 }
-.linkInline:hover { color: var(--ds-green-deep); }
+.linkInline:hover { color: var(--sn-green); }
+.linkInline:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
 
-/* ── Botão submit ────────────────────────────────────────────────────────── */
+/* ── Botão principal ─────────────────────────────────────────────────────── */
 .submit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-  padding: 0.6875rem 1.25rem;
-  background: var(--ds-ink);
-  color: #fff;
-  border-radius: 28px;
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: var(--sn-radius-pill);
+  background: var(--sn-ink);
+  font-family: inherit;
+  font-size: 15px;
   font-weight: 600;
-  border: none;
+  color: #fff;
+  text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 6px 20px -12px #31594740;
-  transition: background-color 200ms ease, transform 200ms ease;
+  transition: background-color var(--sn-duration) var(--sn-ease), transform var(--sn-duration) var(--sn-ease);
 }
-.submit:hover:not(:disabled) {
-  background: var(--ds-ink-deep);
-  transform: translateY(-1px);
-}
-.submit:active:not(:disabled) { transform: translateY(0); }
+.submit:hover:not(:disabled) { background: var(--sn-ink-strong); }
+.submit:active:not(:disabled) { transform: scale(0.99); }
+.submit:focus-visible { outline: none; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--sn-green); }
 .submit:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Link com cara de botão (página de link inválido) */
+a.submit { margin-top: 0; }
 
-/* Linha do rodapé do form (ex: "Já tem conta? Entrar") */
+/* ── Linhas de rodapé ────────────────────────────────────────────────────── */
+/* "Já tem conta? Entrar" e parecidas */
 .footerLine {
-  margin-top: 0.5rem;
+  margin: 4px 0 0;
   text-align: center;
-  font-size: 0.875rem;
-  color: var(--ds-text-muted);
+  font-size: 14px;
+  color: var(--sn-text-muted);
 }
 .footerLine a {
+  border-radius: 4px;
   font-weight: 600;
-  color: var(--ds-ink);
+  color: var(--sn-ink);
   text-decoration: none;
 }
-.footerLine a:hover { color: var(--ds-green-deep); }
+.footerLine a:hover { color: var(--sn-green); }
+.footerLine a:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
+/* Sair, nas telas de assinatura: um respiro a mais, longe da ação principal */
+.signOut { margin-top: 20px; }
+/* Botão com cara de link */
+.footerButton {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--sn-ink);
+  cursor: pointer;
+}
+.footerButton:hover { color: var(--sn-green); }
+.footerButton:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
+/* Fora do form (páginas de link inválido e nova senha) */
+form + .footerLine,
+a.submit + .footerLine { margin-top: 20px; }
 
 /* Aceite dos Termos, logo abaixo do botão de criar conta */
 .legalLine {
-  margin-top: -0.25rem;
+  margin: -4px 0 0;
   text-align: center;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--ds-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--sn-text-muted);
+  text-wrap: pretty;
 }
 .legalLine a {
-  color: var(--ds-ink);
+  border-radius: 4px;
+  color: var(--sn-ink);
   text-decoration: underline;
+  text-decoration-color: #31594759;
   text-underline-offset: 2px;
 }
-.legalLine a:hover { color: var(--ds-green-deep); }
-.legalLine a:focus-visible { outline: 2px solid var(--ds-green-deep); outline-offset: 2px; border-radius: 4px; }
+.legalLine a:hover { color: var(--sn-green); text-decoration-color: currentColor; }
+.legalLine a:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
 
 .backLink {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
+  gap: 6px;
+  border-radius: 4px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--ds-ink);
+  color: var(--sn-ink);
   text-decoration: none;
 }
-.backLink:hover { color: var(--ds-green-deep); }
+.backLink:hover { color: var(--sn-green); }
+.backLink:focus-visible { outline: 2px solid var(--sn-green); outline-offset: 2px; }
 .backIcon { width: 16px; height: 16px; flex: none; }
 
-@keyframes auth-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@media(max-width: 639px) {
-  .formPanel { padding: 1.25rem; }
-  .formInner { padding: 1.5rem; border-radius: 24px; }
+@keyframes auth-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
-@media(prefers-reduced-motion: reduce) { .formInner { animation: none; } .input, .submit { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .formInner { animation: none; }
+  .input,
+  .submit { transition: none; }
+}

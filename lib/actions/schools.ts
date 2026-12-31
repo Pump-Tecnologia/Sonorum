@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { createAdminClient } from '@/lib/supabase/server'
 import { sendCredentialsEmail } from '@/lib/notifications/credentials'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { OVERRIDABLE_FEATURES, planFeatures } from '@/lib/constants/plans'
 import { createUserWithProfile, generatePassword } from '@/lib/users/admin'
 import { copyCatalogToSchool } from '@/lib/resources/catalog'
@@ -48,7 +48,7 @@ export async function createSchool(
   _prev: SchoolActionState,
   formData: FormData,
 ): Promise<SchoolActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'superadmin') return { ok: false, error: 'Acesso negado.' }
 
   const parsed = createSchoolSchema.safeParse({
@@ -163,7 +163,7 @@ export async function updateSchool(
   _prev: SchoolActionState,
   formData: FormData,
 ): Promise<SchoolActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'superadmin') return { ok: false, error: 'Acesso negado.' }
 
   const parsed = updateSchoolSchema.safeParse({

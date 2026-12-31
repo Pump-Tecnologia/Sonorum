@@ -44,6 +44,7 @@ beforeEach(async () => {
     '@/lib/payments': { appBaseUrl: () => process.env.NEXT_PUBLIC_APP_URL },
     '@/lib/security/rate-limit': { clientIp: async () => '127.0.0.1', rateLimit: async () => ({ ok: true }) },
     '@/lib/auth/session': { getCurrentUser: async () => ({ id: 'admin', role: 'admin', schoolId: SCHOOL }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ id: 'admin', role: 'admin', schoolId: SCHOOL }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
     'next/cache': { revalidatePath: () => {} },
     'next/server': { NextResponse: { json: (data, init) => ({ status: init?.status ?? 200, data }) } },

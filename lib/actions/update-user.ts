@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 
 // ── Schema compartilhado ─────────────────────────────────────────────────────
 const baseSchema = {
@@ -53,7 +53,7 @@ export async function updateStudent(
   _prev: UpdateActionState,
   formData: FormData,
 ): Promise<UpdateActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const studentId = String(formData.get('studentId') ?? '')
@@ -119,7 +119,7 @@ export async function updateTeacher(
   _prev: UpdateActionState,
   formData: FormData,
 ): Promise<UpdateActionState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
 
   const teacherId = String(formData.get('teacherId') ?? '')

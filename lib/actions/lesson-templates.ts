@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { INST_CATEGORIES } from '@/lib/constants/resources'
 import { createClient } from '@/lib/supabase/server'
 
@@ -28,7 +28,7 @@ function fe(error: { flatten: () => { fieldErrors: Record<string, string[]> } })
 }
 
 async function requireStaff() {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me?.schoolId || !['admin', 'teacher'].includes(me.role)) return null
   return { ...me, schoolId: me.schoolId }
 }

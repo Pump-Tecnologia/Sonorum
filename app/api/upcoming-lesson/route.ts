@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { isAccountLocked } from '@/lib/auth/access'
 import { getCurrentUser } from '@/lib/auth/session'
 import { createClient } from '@/lib/supabase/server'
 
@@ -9,6 +10,7 @@ import { createClient } from '@/lib/supabase/server'
 export async function GET() {
   const me = await getCurrentUser()
   if (!me || !me.isTeacher) return NextResponse.json({ lesson: null })
+  if (await isAccountLocked(me)) return NextResponse.json({ lesson: null }, { status: 403 })
 
   const now = new Date()
   const soon = new Date(now.getTime() + 30 * 60 * 1000)

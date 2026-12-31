@@ -33,6 +33,7 @@ test('updateSchoolSettings recusa quem não é admin', async () => {
   const { updateSchoolSettings } = load('../lib/actions/settings.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: {} }) },
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
@@ -50,6 +51,7 @@ test('updateSchoolSettings valida formato da cor primária', async () => {
   const { updateSchoolSettings } = load('../lib/actions/settings.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { branding: true } }) },
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/storage/branding': { uploadSchoolLogo: async () => ({ ok: true }), deleteSchoolLogo: async () => {} },
@@ -68,6 +70,7 @@ test('updateSchoolSettings no plano com branding rejeita nome > 10 caracteres', 
   const { updateSchoolSettings } = load('../lib/actions/settings.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { branding: true } }) },
     '@/lib/supabase/server': {
       createAdminClient: async () => ({
@@ -100,6 +103,7 @@ test('createRoom e deleteRoom validam acesso e escopo da escola', async () => {
   const { createRoom, deleteRoom } = load('../lib/actions/rooms.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': {
       createClient: async () => ({
         from: () => ({

@@ -5,13 +5,15 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { subscriptionCheckout } from '@/lib/actions/billing'
-import { PAID_PLANS_ENABLED, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constants/plans'
+import { PAID_PLANS_ENABLED, PAID_PLANS_SOON_MESSAGE, SELLABLE_PLANS, isSoloPlanId } from '@/lib/constants/plans'
 import { safeInternalRedirect } from '@/lib/auth/redirects'
+import { normalizeCpfCnpj } from '@/lib/payments/pix'
 import { copyCatalogToSchool } from '@/lib/resources/catalog'
 import { isDuplicateEmailError } from '@/lib/users/duplicate-email'
 import { updatePasswordErrorMessage } from '@/lib/auth/password-errors'
 import { clientIp, rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/security/rate-limit'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { addDaysToBRDate, dateInBR } from '@/lib/timezone'
 
 import {
   forgotPasswordSchema,
@@ -59,13 +61,31 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
 
 // ── Registro (cria escola + usuário admin) ──────────────────────────────────
 export async function signUp(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  // Não existe cadastro grátis: a conta nasce de um plano à venda e só abre
+  // depois do pagamento. Grátis só por parceria, liberado no superadmin.
+  if (!PAID_PLANS_ENABLED) return { ok: false, error: PAID_PLANS_SOON_MESSAGE }
+  const plan = String(formData.get('plan') || '')
+  if (!SELLABLE_PLANS.includes(plan as (typeof SELLABLE_PLANS)[number])) {
+    return { ok: false, error: 'Escolha um plano para continuar.' }
+  }
+
   const parsed = registerSchema.safeParse({
     schoolName: formData.get('schoolName'),
     name: formData.get('name'),
     email: formData.get('email'),
     password: formData.get('password'),
   })
-  if (!parsed.success) return { ok: false, fieldErrors: fieldErrors(parsed.error) }
+  // CPF ou CNPJ de quem paga: a Asaas não gera a cobrança sem ele.
+  const document = normalizeCpfCnpj(String(formData.get('cpfCnpj') ?? ''))
+  if (!parsed.success || !document) {
+    return {
+      ok: false,
+      fieldErrors: {
+        ...(parsed.success ? {} : fieldErrors(parsed.error)),
+        ...(document ? {} : { cpfCnpj: 'CPF ou CNPJ inválido. Confira os números.' }),
+      },
+    }
+  }
 
   // Freia criação de escolas em massa: 10 cadastros / hora por IP.
   const ip = await clientIp()
@@ -75,16 +95,19 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   const { schoolName, name, email, password } = parsed.data
   const admin = await createAdminClient()
 
-  // 1. Cria a escola. 'solo_free' não passa por checkout (é grátis desde já,
-  //    diferente de solo/solo_pro, que nascem 'free' e só viram o plano pago
-  //    depois do pagamento aprovado — ver passo 5). Com a venda fechada não há
-  //    pagamento a esperar: quem escolheu um plano Solo já nasce 'solo_free'.
-  const intendedPlan = String(formData.get('plan') || '')
-  const startsSoloFree = intendedPlan === 'solo_free' || (!PAID_PLANS_ENABLED && isSoloPlanId(intendedPlan))
-  const initialPlanType = startsSoloFree ? 'solo_free' : 'free'
+  // 1. Cria a escola já vencida (ontem): até o pagamento ser confirmado, quem
+  //    entra só vê a tela de assinatura. O webhook da Asaas troca o plano e a
+  //    validade quando o pagamento entra (lib/payments/reconcile.ts).
   const { data: school, error: schoolError } = await admin
     .from('schools')
-    .insert({ name: schoolName, slug: slugify(schoolName), plan_type: initialPlanType, student_limit: 5 })
+    .insert({
+      name: schoolName,
+      slug: slugify(schoolName),
+      plan_type: isSoloPlanId(plan) ? 'solo_free' : 'free',
+      student_limit: 5,
+      expiration_date: addDaysToBRDate(dateInBR(), -1),
+      cnpj: document,
+    })
     .select('id')
     .single()
 
@@ -162,19 +185,12 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
 
   revalidatePath('/', 'layout')
 
-  // Veio da landing escolhendo um plano pago → dispara o checkout da assinatura
-  // (já logado) e manda direto pro pagamento no MP. Se falhar, cai no /upgrade.
-  // (solo_free não é "sellable" — já nasceu pronto no passo 1, sem checkout.)
-  if (PAID_PLANS_ENABLED && SELLABLE_PLANS.includes(intendedPlan as (typeof SELLABLE_PLANS)[number])) {
-    const checkout = await subscriptionCheckout(intendedPlan)
-    redirect(checkout.ok && checkout.url ? checkout.url : `/upgrade?plan=${intendedPlan}`)
-  }
-
-  // Senão, respeita ?next (caminho interno) ou vai pro dashboard.
-  redirect(safeInternalRedirect(formData.get('next')))
+  // Segue direto para o pagamento. Se o gateway falhar, a tela de assinatura
+  // mostra o plano e deixa tentar de novo.
+  const checkout = await subscriptionCheckout(plan, undefined, 'assinatura')
+  redirect(checkout.ok && checkout.url ? checkout.url : `/assinatura?plan=${plan}`)
 }
 
-// ── Logout ──────────────────────────────────────────────────────────────────
 export async function signOut() {
   const supabase = await createClient()
   await supabase.auth.signOut()

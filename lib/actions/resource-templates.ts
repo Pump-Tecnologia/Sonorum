@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { copyCatalogToSchool } from '@/lib/resources/catalog'
 import { CATEGORIES, INST_CATEGORIES, DIFFICULTIES, CONTENT_TYPES } from '@/lib/constants/resources'
 
@@ -27,7 +27,7 @@ function fe(error: { flatten: () => { fieldErrors: Record<string, string[]> } })
 }
 
 async function requireSuperadmin() {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   return me?.role === 'superadmin' ? me : null
 }
 

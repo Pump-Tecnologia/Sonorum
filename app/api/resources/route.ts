@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { createClient } from '@/lib/supabase/server'
+import { isAccountLocked } from '@/lib/auth/access'
 import { getCurrentUser } from '@/lib/auth/session'
 import { CATEGORIES, DIFFICULTIES, INST_CATEGORIES } from '@/lib/constants/resources'
 
 export async function GET(request: NextRequest) {
   const me = await getCurrentUser()
   if (!me || !['admin', 'teacher'].includes(me.role)) return NextResponse.json([], { status: 401 })
+  if (await isAccountLocked(me)) return NextResponse.json([], { status: 403 })
 
   const sp = request.nextUrl.searchParams
   // Neutraliza caracteres estruturais do filtro PostgREST (.or): vírgula e

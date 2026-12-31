@@ -31,5 +31,14 @@ export function mockPaymentProvider(): PaymentProvider {
     async subscriptionIdFromCharge(chargeId: string): Promise<string | null> {
       return chargeId
     },
+    async paidCurrentSubscriptionCharge(): Promise<string | null> {
+      return null
+    },
+    async hasOnlyUnpaidCharges(): Promise<boolean> {
+      return true
+    },
+    async findSubscriptionByReference(): Promise<string | null> {
+      return null
+    },
   }
 }

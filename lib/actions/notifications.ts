@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { lessonWhenText } from '@/lib/format'
 import { deliveryFeedback } from '@/lib/notifications/delivery-feedback'
 import { notify, type NotifyResult } from '@/lib/notifications/notify'
@@ -33,7 +33,7 @@ function deliveryState(result: NotifyResult): NotifyActionState {
 }
 
 async function requireStaff() {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   return me?.schoolId && ['admin', 'teacher'].includes(me.role) ? me : null
 }
 

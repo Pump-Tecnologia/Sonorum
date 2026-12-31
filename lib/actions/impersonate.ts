@@ -5,17 +5,36 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
+import { getActiveUser } from '@/lib/auth/access'
 import { getCurrentUser } from '@/lib/auth/session'
 import { homeForRole } from '@/lib/constants/roles'
-import { signImpersonationState, verifyImpersonationState } from '@/lib/auth/impersonation-cookie'
+import {
+  IMPERSONATOR_COOKIE,
+  signImpersonationState,
+  verifyImpersonationState,
+} from '@/lib/auth/impersonation-cookie'
 
-const IMPERSONATOR_COOKIE = 'sonorum_impersonator'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Id da sessão (claim session_id do JWT do Supabase) aberta para o suporte. O
+// banco usa para não bloquear o superadmin dentro de uma escola sem pagamento
+// (migration 0049). O token acabou de vir do próprio Supabase.
+function sessionIdOf(accessToken: string | undefined): string | null {
+  const payload = accessToken?.split('.')[1]
+  if (!payload) return null
+  try {
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { session_id?: unknown }
+    return typeof claims.session_id === 'string' && UUID.test(claims.session_id) ? claims.session_id : null
+  } catch {
+    return null
+  }
+}
 
 // Inicia impersonação. Quem pode:
 // - superadmin → qualquer admin/teacher/student
 // - admin → teacher ou student DA PRÓPRIA escola
 export async function impersonate(formData: FormData) {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (!me) return
 
   const targetUserId = String(formData.get('targetUserId') ?? '')
@@ -53,17 +72,24 @@ export async function impersonate(formData: FormData) {
   // sessão original continua valendo (antes o signOut global já a tinha revogado,
   // em todos os aparelhos, e a pessoa caía no login).
   const supabase = await createClient()
-  const { error: verifyError } = await supabase.auth.verifyOtp({
+  const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
     type: 'magiclink',
     token_hash: linkData.properties.hashed_token,
   })
   if (verifyError) return
 
+  // No suporte do superadmin, quem age continua sendo o superadmin, também quando
+  // ele entra como alguém da escola por dentro dela: a volta é para ele, e o
+  // suporte não perde o acesso numa escola sem pagamento.
   const jar = await cookies()
+  const support = verifyImpersonationState(jar.get(IMPERSONATOR_COOKIE)?.value)
+  const actor = support?.actorRole === 'superadmin' && support.targetId === me.id
+    ? { id: support.actorId, role: 'superadmin' as const, schoolId: support.actorSchoolId }
+    : { id: me.id, role: me.role as 'admin' | 'superadmin', schoolId: me.schoolId }
   jar.set(IMPERSONATOR_COOKIE, signImpersonationState({
-    actorId: me.id,
-    actorRole: me.role as 'admin' | 'superadmin',
-    actorSchoolId: me.schoolId,
+    actorId: actor.id,
+    actorRole: actor.role,
+    actorSchoolId: actor.schoolId,
     targetId: target.id,
     expiresAt: Math.floor(Date.now() / 1000) + 60 * 60,
   }), {
@@ -75,14 +101,25 @@ export async function impersonate(formData: FormData) {
   })
 
   // Trilha de auditoria: quem impersonou quem (best-effort, não bloqueia o fluxo).
-  await admin.from('impersonation_events').insert({
+  const startEvent = {
     action: 'start',
-    impersonator_id: me.id,
-    impersonator_role: me.role,
+    impersonator_id: actor.id,
+    impersonator_role: actor.role,
     target_id: target.id,
     target_role: target.role,
     school_id: target.school_id,
-  })
+  }
+  const { error: eventError } = await admin
+    .from('impersonation_events')
+    .insert({ ...startEvent, session_id: sessionIdOf(verified.session?.access_token) })
+  if (eventError) {
+    // Sem a coluna session_id (migration 0049 ainda não aplicada), grava como
+    // antes. Outro erro vai para o log: sem o registro, o banco não reconhece o
+    // suporte numa escola sem pagamento.
+    const isMissingColumn = eventError.code === 'PGRST204' || eventError.code === '42703'
+    if (isMissingColumn) await admin.from('impersonation_events').insert(startEvent)
+    else console.error('[impersonate] trilha de auditoria não gravada', eventError.code, eventError.message)
+  }
 
   // A faixa "Usando como" fica no layout compartilhado: sem limpar o cache do
   // navegador, o redirect reaproveita o layout antigo por alguns segundos.

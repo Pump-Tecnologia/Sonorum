@@ -108,6 +108,7 @@ function planAction(enrollmentCount) {
   const load = createLoader({
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ id: ADMIN, role: 'admin', schoolId: SCHOOL }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ id: ADMIN, role: 'admin', schoolId: SCHOOL }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
     '@/lib/supabase/server': { createClient: async () => ({ from: query }) },
   })

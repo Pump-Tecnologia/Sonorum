@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { IMPERSONATOR_COOKIE, isSuperadminSupportCookie } from '@/lib/auth/impersonation-cookie'
 import { homeForRole, ROLE_ALLOWED_PREFIXES, ROLE_HOME, type Role } from '@/lib/constants/roles'
 import { updateSession } from '@/lib/supabase/middleware'
 
@@ -25,12 +26,18 @@ const APP_PREFIXES = [
   '/upgrade',
 ]
 
+// Conta bloqueada por falta de pagamento só vê a tela de assinatura.
+const LOCKED_ACCOUNT_PATH = '/assinatura'
+// Rotas /api que não usam a sessão do navegador: webhooks e cron vêm de fora,
+// e as do app mobile autenticam pelo token e conferem o bloqueio sozinhas.
+const LOCK_FREE_API = ['/api/webhooks', '/api/cron', '/api/mobile']
+
 function isUnder(path: string, prefixes: string[]): boolean {
   return prefixes.some((p) => path === p || path.startsWith(`${p}/`))
 }
 
 export async function proxy(request: NextRequest) {
-  const { response, claims, verificationUnavailable } = await updateSession(request)
+  const { response, claims, verificationUnavailable, accessLocked } = await updateSession(request)
   const path = request.nextUrl.pathname
   const role = (claims?.user_role as Role | undefined) ?? null
   const isAuthed = Boolean(claims)
@@ -43,10 +50,33 @@ export async function proxy(request: NextRequest) {
     result.headers.set('Cache-Control', 'private, no-store')
     return result
   }
-  const redirect = (url: URL) => withSessionCookies(NextResponse.redirect(url))
+  const redirect = (url: URL, status?: number) => withSessionCookies(NextResponse.redirect(url, status))
 
   if (verificationUnavailable && (path === '/' || isUnder(path, [...APP_PREFIXES, '/login', '/register']))) {
     return withSessionCookies(new NextResponse('Não foi possível verificar sua sessão. Tente novamente.', { status: 503 }))
+  }
+
+  // Conta sem pagamento (ou vencida depois da carência): só a tela de
+  // assinatura. Passa por aqui também quem já estava com o app aberto, porque a
+  // navegação dentro do app pede cada página ao servidor. Só seguem as ações de
+  // verdade (POST com o cabeçalho next-action): cada uma confere o bloqueio
+  // (getActiveUser) e manda para a assinatura do jeito que o Next entende.
+  // Qualquer outro pedido volta para a assinatura, de qualquer método, porque
+  // um POST comum desenharia a página com os dados. O superadmin dando suporte
+  // continua vendo o app.
+  const locked = isAuthed && accessLocked &&
+    !isSuperadminSupportCookie(request.cookies.get(IMPERSONATOR_COOKIE)?.value, String(claims?.sub ?? ''))
+  if (locked && path.startsWith('/api/') && !isUnder(path, LOCK_FREE_API)) {
+    return withSessionCookies(NextResponse.json({ error: 'account_locked' }, { status: 403 }))
+  }
+  const isServerAction = request.method === 'POST' && request.headers.has('next-action')
+  if (locked && !isServerAction && (path === '/' || isUnder(path, [...APP_PREFIXES, '/billing', '/login', '/register']))) {
+    const url = new URL(LOCKED_ACCOUNT_PATH, request.url)
+    const plan = request.nextUrl.searchParams.get('plan')
+    if (plan) url.searchParams.set('plan', plan)
+    // 303 faz o navegador seguir com GET, qualquer que seja o método pedido.
+    const isRead = request.method === 'GET' || request.method === 'HEAD'
+    return redirect(url, isRead ? 307 : 303)
   }
 
   // Sem landing aqui: '/' → home do papel (logado) ou login.

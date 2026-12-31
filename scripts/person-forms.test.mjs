@@ -41,6 +41,7 @@ test('createStudent recusa usuário sem escola ou que não é admin', async () =
     'next/cache': { revalidatePath: () => {} },
     'next/navigation': { redirect: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': { createAdminClient: async () => ({}) },
     '@/lib/auth/plan': { effectivePlanFeatures: () => ({}) },
     '@/lib/queries/teachers': { isActiveTeacherOfSchool: async () => true },
@@ -59,6 +60,7 @@ test('createStudent bloqueia criação quando cota de alunos do plano é atingid
     'next/cache': { revalidatePath: () => {} },
     'next/navigation': { redirect: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': {
       createAdminClient: async () => ({
         from: (table) => {
@@ -106,6 +108,7 @@ test('createTeacher bloqueia criação quando cota de professores do plano é at
     '@/lib/calendar/sync': { releaseCalendarAccess: async () => {} },
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': {
       createAdminClient: async () => ({
         from: (table) => {

@@ -1,11 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { isAccessLocked } from '@/lib/auth/lock'
 import type { Database } from '@/lib/types/database'
 
 // Refresh + live account/profile validation. A valid JWT alone may outlive a
 // deleted account. Routing stays in proxy.ts; all cookie/cache headers travel
-// with redirects there as well.
+// with redirects there as well. The same profile query brings the school's plan
+// and due date, so the proxy can tell a locked (unpaid) account at no extra cost.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })
 
@@ -37,8 +39,8 @@ export async function updateSession(request: NextRequest) {
 
   const unavailable = (error: { name?: string; status?: number }) =>
     error.name === 'AuthRetryableFetchError' || error.status === 0 || (error.status ?? 0) >= 500
-  const anonymous = () => ({ response, claims: null, verificationUnavailable: false })
-  const failed = () => ({ response, claims: null, verificationUnavailable: true })
+  const anonymous = () => ({ response, claims: null, verificationUnavailable: false, accessLocked: false })
+  const failed = () => ({ response, claims: null, verificationUnavailable: true, accessLocked: false })
   const clearSession = async () => {
     // Only the current session; never revoke the user's other devices here.
     await supabase.auth.signOut({ scope: 'local' })
@@ -55,7 +57,7 @@ export async function updateSession(request: NextRequest) {
 
   const { data: profile, error: profileError } = await supabase
     .from('users')
-    .select('role, school_id')
+    .select('role, school_id, school:schools!users_school_id_fkey(plan_type, expiration_date)')
     .eq('id', account.user.id)
     .maybeSingle()
   // A database/network outage must not silently erase a valid session.
@@ -64,9 +66,14 @@ export async function updateSession(request: NextRequest) {
     return clearSession()
   }
 
+  // Superadmin never locks; the proxy still exempts superadmin support sessions.
+  const accessLocked = profile.role !== 'superadmin' &&
+    isAccessLocked(profile.school?.plan_type, profile.school?.expiration_date)
+
   return {
     response,
     claims: data.claims,
     verificationUnavailable: false,
+    accessLocked,
   }
 }

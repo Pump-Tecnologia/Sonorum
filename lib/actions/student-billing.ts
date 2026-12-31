@@ -5,7 +5,7 @@ import type { z } from 'zod'
 
 import { getImpersonatorId } from '@/lib/actions/impersonate'
 import { getPlanContext } from '@/lib/auth/plan'
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { refreshAccountStatus, registerSchoolAccount } from '@/lib/payments/student-billing/accounts'
 import { sendCharges } from '@/lib/payments/student-billing/charges'
 import { isStudentBillingEnabled } from '@/lib/payments/student-billing/config'
@@ -31,7 +31,7 @@ interface BillingAdmin {
 
 async function billingAdmin(): Promise<BillingAdmin | null> {
   if (!isStudentBillingEnabled()) return null
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return null
   const { features } = await getPlanContext()
   return features.financial ? { userId: me.id, schoolId: me.schoolId } : null

@@ -1,5 +1,6 @@
 import { after, NextResponse, type NextRequest } from 'next/server'
 
+import { isAccountLocked } from '@/lib/auth/access'
 import { getCurrentUser } from '@/lib/auth/session'
 import { exchangeCodeForTokens, hasCalendarScope, isGoogleCalendarEnabled } from '@/lib/calendar'
 import { encryptToken } from '@/lib/calendar/crypto'
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
 
   const me = await getCurrentUser()
   if (!me || !isGoogleCalendarEnabled() || !code) return back('error')
+  if (await isAccountLocked(me)) return back('error')
   if (!matchesOAuthState(req.cookies.get(OAUTH_STATE_COOKIE)?.value, state, me.id)) return back('error')
 
   const tokens = await exchangeCodeForTokens(code)

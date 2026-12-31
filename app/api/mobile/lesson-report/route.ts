@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { isAccessLocked } from '@/lib/auth/lock'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { deliverLessonReport } from '@/lib/reports/lesson-report'
 import { rateLimit } from '@/lib/security/rate-limit'
@@ -7,7 +8,8 @@ import { createAdminClient } from '@/lib/supabase/server'
 
 // Envio do relatório da aula pelo app mobile. Autentica pelo JWT do Supabase
 // (Authorization: Bearer) e aplica as mesmas regras do site: só equipe da escola,
-// só em planos com Relatórios. O professor envia apenas as próprias aulas.
+// só em planos com Relatórios e com a assinatura em dia. O professor envia
+// apenas as próprias aulas.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMIT = 10
 const WINDOW_MS = 5 * 60 * 1000
@@ -33,11 +35,14 @@ export async function POST(request: Request) {
   const isOthersLesson = me.role === 'teacher' && lesson?.teacher_id !== auth.user.id
   if (!lesson || lesson.school_id !== me.school_id || isOthersLesson) return fail('not_found', 404)
 
-  const { data: school } = await admin
+  const { data: school, error: schoolError } = await admin
     .from('schools')
     .select('plan_type, expiration_date, feature_overrides')
     .eq('id', me.school_id)
     .maybeSingle()
+  // Sem conseguir ler a escola, não envia: não dá para saber se está em dia.
+  if (schoolError) return fail('unavailable', 503)
+  if (isAccessLocked(school?.plan_type, school?.expiration_date)) return fail('account_locked', 403)
   if (!effectivePlanFeatures(school?.plan_type, school?.expiration_date, school?.feature_overrides).reports) {
     return fail('plan', 403)
   }

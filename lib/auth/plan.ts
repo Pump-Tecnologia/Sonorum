@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 
+import { GRACE_PERIOD_DAYS, isAccessLocked, isPlanGraceExpired } from '@/lib/auth/lock'
 import { getCurrentUser } from '@/lib/auth/session'
 import { isSingleTeacherAccount, planFeatures, type PlanFeatureKey, type PlanFeatures } from '@/lib/constants/plans'
 import { createClient } from '@/lib/supabase/server'
@@ -15,11 +16,12 @@ export interface PlanContext {
   inGracePeriod: boolean
   graceDaysRemaining: number
   isExpired: boolean
+  /** Conta bloqueada: só abre a tela de assinatura (ver isAccessLocked). */
+  isLocked: boolean
 }
 
-// Prazo de carência (5 dias) concedido após o vencimento da assinatura antes de
-// bloquear os serviços e rebaixar a escola para os limites do plano gratuito.
-export const GRACE_PERIOD_DAYS = 5
+// A regra do bloqueio mora em lib/auth/lock.ts (o proxy também usa).
+export { GRACE_PERIOD_DAYS, isAccessLocked, isPlanGraceExpired }
 
 // Indica se uma assinatura está dentro da janela de carência de 5 dias após o vencimento.
 export function isPlanInGracePeriod(
@@ -40,16 +42,6 @@ export function graceDaysRemaining(
   if (!expirationDate || !isPlanInGracePeriod(expirationDate, today)) return 0
   const cutoff = addDaysToBRDate(expirationDate, GRACE_PERIOD_DAYS)
   return Math.max(0, diffInBRDays(today, cutoff) + 1)
-}
-
-// Indica se o período de carência encerrou definitivamente (hoje > data de vencimento + 5 dias).
-export function isPlanGraceExpired(
-  expirationDate: string | null | undefined,
-  today = dateInBR(),
-): boolean {
-  if (!expirationDate) return false
-  const cutoff = addDaysToBRDate(expirationDate, GRACE_PERIOD_DAYS)
-  return today > cutoff
 }
 
 // Ao vencer uma assinatura paga, concedemos 5 dias de carência com os recursos
@@ -81,6 +73,7 @@ export const getPlanContext = cache(async (): Promise<PlanContext> => {
       inGracePeriod: false,
       graceDaysRemaining: 0,
       isExpired: false,
+      isLocked: false,
     }
   }
 
@@ -110,6 +103,7 @@ export const getPlanContext = cache(async (): Promise<PlanContext> => {
     inGracePeriod: inGrace,
     graceDaysRemaining: remaining,
     isExpired: expired,
+    isLocked: isAccessLocked(planType, expirationDate, today),
   }
 })
 

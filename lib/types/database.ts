@@ -200,6 +200,7 @@ export type Database = {
           impersonator_id: string
           impersonator_role: string
           school_id: string | null
+          session_id: string | null
           target_id: string
           target_role: string
         }
@@ -210,6 +211,7 @@ export type Database = {
           impersonator_id: string
           impersonator_role: string
           school_id?: string | null
+          session_id?: string | null
           target_id: string
           target_role: string
         }
@@ -220,6 +222,7 @@ export type Database = {
           impersonator_id?: string
           impersonator_role?: string
           school_id?: string | null
+          session_id?: string | null
           target_id?: string
           target_role?: string
         }

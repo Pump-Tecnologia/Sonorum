@@ -33,6 +33,7 @@ for (const success of [true, false]) {
       '@/lib/constants/recurrence': { RECURRENCE_PRESETS: { none: {} } },
       '@/lib/constants/resources': { CATEGORIES: ['Texto'], CONTENT_TYPES: ['Texto'] },
       '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-a' }) },
+      '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-a' }), isAccountLocked: async () => false },
       '@/lib/supabase/server': { createClient: async () => ({
         from: (table) => { assert.equal(table, 'lessons'); return query },
         rpc: async (name, args) => {
@@ -61,6 +62,7 @@ test('aplicação de modelo usa a mesma transação e limpa o envelope legado', 
     'next/cache': { revalidatePath: () => {} },
     '@/lib/constants/resources': { INST_CATEGORIES: ['Cordas'] },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-a' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-a' }), isAccountLocked: async () => false },
     '@/lib/supabase/server': { createClient: async () => ({
       from: () => query,
       rpc: async (name, args) => {
@@ -81,6 +83,7 @@ test('falha ao salvar relatório não revalida nem tenta notificar o aluno', asy
   const { saveAndSendLessonReport } = load('../lib/actions/notifications.ts', {
     'next/cache': { revalidatePath: () => assert.fail('Relatório não salvo') },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-a' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-a' }), isAccountLocked: async () => false },
     '@/lib/notifications/notify': { notify: () => assert.fail('Não deve enviar relatório não salvo') },
     '@/lib/supabase/server': { createAdminClient: async () => ({
       from: (table) => table === 'lessons' ? query : {

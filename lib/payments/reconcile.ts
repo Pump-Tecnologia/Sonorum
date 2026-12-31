@@ -211,6 +211,15 @@ export async function reconcileSubscription(
   return { handled: true, status: sub.status, schoolId: row.school_id }
 }
 
+// Confere no gateway se a cobrança atual da assinatura já foi paga e sincroniza
+// a escola sem esperar o webhook (tela de assinatura). Sem cobrança paga, a
+// Asaas não libera nada: reconcileSubscription exige o pagamento confirmado.
+export async function reconcileSubscriptionNow(subscriptionId: string): Promise<ReconcileResult> {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(subscriptionId)) return { handled: false }
+  const paidChargeId = await getPaymentProvider().paidCurrentSubscriptionCharge(subscriptionId)
+  return reconcileSubscription(subscriptionId, paidChargeId ? { confirmedPaymentId: paidChargeId } : {})
+}
+
 // Cobrança recorrente individual (authorized_payment) → resolve a assinatura e
 // sincroniza (a validade acompanha o next_payment_date).
 export async function reconcileSubscriptionCharge(chargeId: string): Promise<ReconcileResult> {

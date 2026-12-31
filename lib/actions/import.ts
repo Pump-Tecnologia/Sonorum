@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 
-import { getCurrentUser } from '@/lib/auth/session'
+import { getActiveUser } from '@/lib/auth/access'
 import { effectivePlanFeatures } from '@/lib/auth/plan'
 import { sendCredentialsEmail } from '@/lib/notifications/credentials'
 import { rateLimit, RATE_LIMIT_MESSAGE } from '@/lib/security/rate-limit'
@@ -48,7 +48,7 @@ function validateBatch(formData: FormData): { rows: ParsedRow[] } | { error: str
 
 // ── Alunos ───────────────────────────────────────────────────────────────────
 export async function importStudents(_prev: ImportState, formData: FormData): Promise<ImportState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
   // Importação cria até 200 usuários + e-mails por chamada — limita a cadência.
   const rl = await rateLimit(`import:${me.id}`, 5, 10 * 60 * 1000)
@@ -104,7 +104,7 @@ export async function importStudents(_prev: ImportState, formData: FormData): Pr
 
 // ── Professores ──────────────────────────────────────────────────────────────
 export async function importTeachers(_prev: ImportState, formData: FormData): Promise<ImportState> {
-  const me = await getCurrentUser()
+  const me = await getActiveUser()
   if (me?.role !== 'admin' || !me.schoolId) return { ok: false, error: 'Acesso negado.' }
   // Importação cria até 200 usuários + e-mails por chamada — limita a cadência.
   const rl = await rateLimit(`import:${me.id}`, 5, 10 * 60 * 1000)

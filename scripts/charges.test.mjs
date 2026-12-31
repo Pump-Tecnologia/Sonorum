@@ -36,6 +36,7 @@ test('createCharge recusa usuário que não é admin da escola', async () => {
   const { createCharge } = load('../lib/actions/charges.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'teacher', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'teacher', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
     '@/lib/supabase/server': { createClient: async () => ({}) },
     '@/lib/finance': { amountForPayment: () => 100 },
@@ -56,6 +57,7 @@ test('createCharge recusa aluno de outra escola', async () => {
   const { createCharge } = load('../lib/actions/charges.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
     '@/lib/supabase/server': {
       createClient: async () => ({
@@ -95,6 +97,7 @@ test('createCharge avulsa exige valor positivo maior que zero', async () => {
   const { createCharge } = load('../lib/actions/charges.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
     '@/lib/supabase/server': {
       createClient: async () => ({
@@ -132,6 +135,7 @@ test('updateChargeStatus impede reabrir cobrança cancelada', async () => {
   const { updateChargeStatus } = load('../lib/actions/charges.ts', {
     'next/cache': { revalidatePath: () => {} },
     '@/lib/auth/session': { getCurrentUser: async () => ({ role: 'admin', schoolId: 'school-1' }) },
+    '@/lib/auth/access': { getActiveUser: async () => ({ role: 'admin', schoolId: 'school-1' }), isAccountLocked: async () => false },
     '@/lib/auth/plan': { getPlanContext: async () => ({ features: { financial: true } }) },
     '@/lib/supabase/server': {
       createClient: async () => ({

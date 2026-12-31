@@ -118,8 +118,8 @@ export const PLAN_FEATURES: Record<SchoolPlanType, PlanFeatures> = {
 export const SELLABLE_PLANS: SchoolPlanType[] = ['professional', 'premium', 'solo', 'solo_pro']
 
 // Venda dos planos pagos pelo Asaas: fechada no lançamento (04/12/2026), aberta
-// em 30/12/2026. Com false, as telas avisam que abrem depois, o cadastro cria
-// conta gratuita e as actions de cobrança recusam. Acompanha PAID_PLANS_ENABLED
+// em 30/12/2026. Com false, as telas avisam que abrem depois, o cadastro não
+// cria conta (não existe plano grátis aberto) e as actions de cobrança recusam. Acompanha PAID_PLANS_ENABLED
 // do site (components/landing/links.ts no site-sonorum).
 export const PAID_PLANS_ENABLED: boolean = true
 export const PAID_PLANS_SOON_MESSAGE = 'Os planos pagos abrem em breve.'
